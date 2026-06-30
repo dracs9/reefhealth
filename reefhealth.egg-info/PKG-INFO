@@ -17,6 +17,8 @@ Requires-Dist: scipy
 Requires-Dist: pandas
 Requires-Dist: openpyxl
 Requires-Dist: scikit-learn
+Requires-Dist: xgboost>=2.0
+Requires-Dist: optuna>=3.0
 Requires-Dist: pyyaml
 Requires-Dist: tqdm
 Requires-Dist: matplotlib
