@@ -10,37 +10,52 @@ readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Reef Bioacoustics Project" }]
 
-# Runtime deps for the PyTorch side of the project. TensorFlow (for the
-# SurfPerch SavedModel backbone) is intentionally kept OPTIONAL and isolated
-# under the [tf] extra, because its wheels conflict with the torch CUDA build
-# on Python 3.13 / Windows. See ROADMAP.md "Backbone strategy".
 dependencies = [
-    "numpy",
+    # deep learning
+    "torch==2.10.0+cu130",
+    "torchaudio==2.10.0",
+    "torchvision==0.25.0+cu130",
+    # TensorFlow — for the SurfPerch SavedModel backbone
+    "tensorflow==2.21.0",
+    "tensorflow-hub==0.16.1",
+    # audio
+    "librosa",
+    "soundfile",
+    # data / science
+    "numpy>=1.24",
     "scipy",
     "pandas",
-    "openpyxl",        # read the Lamont 2021 ground-truth workbook
-    "librosa",         # audio I/O + classic features / indices
-    "soundfile",
-    "scikit-learn",    # shallow probes, grouped CV, metrics
+    "openpyxl",
+    "scikit-learn",
+    # config / utils
+    "pyyaml",
+    "tqdm",
+    # plotting
     "matplotlib",
     "seaborn",
-    "pyyaml",          # config files
-    "tqdm",
-    "torch>=2.2",
-    "torchaudio",
 ]
 
 [project.optional-dependencies]
-# Install with:  pip install -e .[tf]   (ideally in a SEPARATE env)
-tf = [
-    "tensorflow",
-    "tensorflow-hub",
-]
 viz = ["umap-learn"]
 dev = ["pytest", "ruff", "tensorboard"]
 
 [tool.setuptools.packages.find]
 include = ["reefhealth*"]
+
+# ---------------------------------------------------------------------------
+# uv: source PyTorch from the CUDA 13.0 index so GPU builds are selected.
+# The "explicit = true" flag means uv only looks at this index for torch-
+# family packages, not for everything else (avoids shadowing PyPI).
+# ---------------------------------------------------------------------------
+[tool.uv.sources]
+torch     = [{ index = "pytorch-cu130" }]
+torchaudio  = [{ index = "pytorch-cu130" }]
+torchvision = [{ index = "pytorch-cu130" }]
+
+[[tool.uv.index]]
+name     = "pytorch-cu130"
+url      = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [tool.ruff]
 line-length = 100
