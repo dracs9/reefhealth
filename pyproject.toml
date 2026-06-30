@@ -27,6 +27,8 @@ dependencies = [
     "pandas",
     "openpyxl",
     "scikit-learn",
+    "xgboost>=2.0",
+    "optuna>=3.0",
     # config / utils
     "pyyaml",
     "tqdm",

@@ -45,17 +45,18 @@ import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 from reefhealth.datasets.lamont2021 import (
-    feature_matrix,
     ACOUSTIC_INDEX_COLS,
     FISH_SOUND_TYPES,
     HABITAT_ORDER,
 )
 from reefhealth.evaluation.grouped_cv import LOSOResult, run_loso_cv
+from reefhealth.features.feature_engineering import feature_matrix_engineered
 from reefhealth.paths import CHECKPOINTS_DIR
 
 CLASS_NAMES: tuple[str, ...] = tuple(HABITAT_ORDER)   # Degraded, Restored, Healthy
@@ -108,11 +109,11 @@ def _make_svm() -> Pipeline:
     """SVM with RBF kernel — typically strong for small n, dense features."""
     return Pipeline([
         ("scaler", StandardScaler()),
+        # ensemble=False avoids refitting SVC with probability=True (deprecated sk 1.9)
         ("clf", CalibratedClassifierCV(
             SVC(kernel="rbf", C=1.0, gamma="scale",
-                class_weight="balanced", probability=False,
-                random_state=1337),
-            method="isotonic", cv=2,
+                class_weight="balanced", random_state=1337),
+            method="isotonic", cv=2, ensemble=False,
         )),
     ])
 
@@ -126,11 +127,72 @@ def _make_lr() -> Pipeline:
     ])
 
 
+def _make_xgb() -> Pipeline:
+    """XGBoost — often best-in-class on small tabular data.
+
+    Uses scale_pos_weight equivalent via sample_weight in fit, but for multi-
+    class we rely on XGBoost's built-in multi:softprob objective with eval_metric
+    mlogloss. Wrapped in CalibratedClassifierCV for reliable probabilities.
+    """
+    try:
+        from xgboost import XGBClassifier
+    except ImportError as e:
+        raise ImportError("xgboost not installed. Run: uv pip install xgboost") from e
+
+    return Pipeline([
+        ("scaler", StandardScaler()),
+        ("clf", CalibratedClassifierCV(
+            XGBClassifier(
+                n_estimators=200,
+                max_depth=3,
+                learning_rate=0.05,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                objective="multi:softprob",
+                eval_metric="mlogloss",
+                use_label_encoder=False,
+                random_state=1337,
+                verbosity=0,
+            ),
+            method="isotonic", cv=2,
+        )),
+    ])
+
+
+def _make_mlp() -> Pipeline:
+    """Small MLP — learns feature interactions missed by linear models.
+
+    Architecture: input → 64 → 32 → 3 with relu and dropout-equivalent
+    (via early stopping + alpha regularization on n=91).
+    Uses sklearn's MLPClassifier to stay in the sklearn pipeline/calibration world.
+    """
+    return Pipeline([
+        ("scaler", StandardScaler()),
+        ("clf", CalibratedClassifierCV(
+            MLPClassifier(
+                hidden_layer_sizes=(64, 32),
+                activation="relu",
+                solver="adam",
+                alpha=0.05,             # stronger L2 for n=91
+                learning_rate_init=1e-3,
+                max_iter=800,
+                # No early stopping: validation_fraction=0.15 on n≈60 = 9 samples,
+                # which is too noisy for reliable early stop decisions
+                early_stopping=False,
+                random_state=1337,
+            ),
+            method="isotonic", cv=2,
+        )),
+    ])
+
+
 ESTIMATORS: dict[str, callable] = {
-    "random_forest": _make_rf,
-    "gradient_boosting": _make_gb,
-    "svm_rbf": _make_svm,
+    "random_forest":      _make_rf,
+    "gradient_boosting":  _make_gb,
+    "svm_rbf":            _make_svm,
     "logistic_regression": _make_lr,
+    "xgboost":            _make_xgb,
+    "mlp":                _make_mlp,
 }
 
 
@@ -145,12 +207,16 @@ class ReefHealthEstimator:
     ----------
     estimator_name:
         One of the keys in ESTIMATORS. Default "svm_rbf" — strongest on small n.
+    feature_set:
+        Which engineered feature set to use. See feature_engineering.build_feature_df.
+        "full" (default) adds ratio + log-ACI features on top of the 15 base features.
     feature_names:
         Feature column names in the order they appear in X. Set automatically
         by ``fit()``.
     """
 
     estimator_name: str = "svm_rbf"
+    feature_set: str = "full"
     feature_names: Optional[list[str]] = None
 
     _pipeline: Optional[Pipeline] = None
@@ -170,8 +236,8 @@ class ReefHealthEstimator:
 
         After CV, re-fits on the full dataset so the estimator is deployable.
         """
-        X, y, groups, feature_names = (
-            feature_matrix(lamont_path) if lamont_path else feature_matrix()
+        X, y, groups, feature_names = feature_matrix_engineered(
+            lamont_path, feature_set=self.feature_set
         )
         self.feature_names = feature_names
 
@@ -251,24 +317,37 @@ class ReefHealthEstimator:
 # ---------------------------------------------------------------------------
 def benchmark_all_estimators(
     lamont_path: Optional[Path] = None,
+    feature_set: str = "full",
+    estimator_names: Optional[list[str]] = None,
 ) -> dict[str, LOSOResult]:
-    """Run LOSO-CV for all four estimators and return a results dict.
+    """Run LOSO-CV for all (or selected) estimators and return a results dict.
 
-    Use this to select the best estimator for the deployment pipeline.
+    Parameters
+    ----------
+    feature_set:
+        Feature engineering variant — see feature_engineering.build_feature_df.
+    estimator_names:
+        Subset of ESTIMATORS keys to run. None = run all.
     """
-    X, y, groups, feature_names = (
-        feature_matrix(lamont_path) if lamont_path else feature_matrix()
+    X, y, groups, feature_names = feature_matrix_engineered(
+        lamont_path, feature_set=feature_set
     )
 
+    names_to_run = estimator_names or list(ESTIMATORS.keys())
     results: dict[str, LOSOResult] = {}
+
     print(f"\n{'='*60}")
-    print("Benchmarking all estimators (LOSO-CV on Lamont 2021)")
+    print(f"Benchmarking estimators (LOSO-CV on Lamont 2021)  feature_set={feature_set!r}")
     print(f"  n={len(X)}  features={len(feature_names)}  sites={sorted(set(groups))}")
+    print(f"  feature names: {feature_names}")
     print(f"{'='*60}")
 
-    for name, factory in ESTIMATORS.items():
+    for name in names_to_run:
+        if name not in ESTIMATORS:
+            print(f"  SKIP unknown estimator: {name}")
+            continue
         print(f"\n--- {name} ---")
-        est = factory()
+        est = ESTIMATORS[name]()
         result = run_loso_cv(est, X, y, groups, CLASS_NAMES)
         result.print_summary()
         results[name] = result
@@ -281,8 +360,8 @@ def benchmark_all_estimators(
             "balanced_acc": round(res.balanced_accuracy, 3),
             "macro_f1": round(res.macro_f1, 3),
         })
-    df = pd.DataFrame(summary_rows).sort_values("balanced_acc", ascending=False)
-    print(df.to_string(index=False))
+    df_summary = pd.DataFrame(summary_rows).sort_values("balanced_acc", ascending=False)
+    print(df_summary.to_string(index=False))
     print("\nNote: n=91, 3 sites, confounded design — scores are lower bounds.\n"
           "Badi (Healthy+Restored only) and Salisi (Degraded only) make LOSO hard.\n")
 
