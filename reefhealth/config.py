@@ -66,7 +66,7 @@ class BackboneConfig:
 
     name: str = "surfperch"
     freeze: bool = True            # frozen feature extractor (SurfPerch workflow)
-    embedding_dim: int | None = None  # filled in at load time by the wrapper
+    embedding_dim: int = 1280      # confirmed by inspect_surfperch.py
     cache_embeddings: bool = True  # write embeddings to artifacts/embeddings
 
 

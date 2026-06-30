@@ -33,8 +33,11 @@ data on hand.
 4. **Index → health model** — ecoacoustic index implementations
    (`features/ecoacoustic_indices.py`) + classifier/regressor with
    **site-grouped CV** (n≈92). Deliver Reef Health Score (0–100) + class.
-5. **SurfPerch embedding extractor** — `[tf]` env, cache embeddings; linear/
-   shallow probe to validate embedding quality on the reef taxonomy.
+5. ✅ **SurfPerch embedding extractor** — `.venv-tf` (TF 2.21 / Py3.11), model
+   inspected (input: (B,160000)@32kHz; embedding: (B,1280); reef_label: (B,38)).
+   `scripts/export_surfperch_embeddings.py` tested end-to-end. Embeddings cached
+   to `artifacts/embeddings/surfperch_embeddings.npz`. Run full export:
+   `.venv-tf/Scripts/python.exe scripts/export_surfperch_embeddings.py`
 6. **Audio pipeline** — CSE recording index, loader, segmentation, normalisation;
    compute indices + embeddings over field audio → feed the health model.
 7. **Sound-event detection** — fish-call / snapping-shrimp / boat-noise detectors
