@@ -109,11 +109,13 @@ def plot_feature_distributions(df: pd.DataFrame) -> None:
     site_order = ["naturel", "passe", "touriste"]
     colors = {"naturel": "#2ca02c", "passe": "#ff7f0e", "touriste": "#d62728"}
 
+    present_sites = [s for s in site_order if s in df["site"].unique()]
     for ax, feat in zip(axes, features):
         if feat not in df.columns:
             continue
-        sns.boxplot(data=df, x="site", y=feat, order=site_order,
-                    palette=colors, ax=ax, width=0.5)
+        sns.boxplot(data=df, x="site", y=feat, order=present_sites,
+                    hue="site", hue_order=present_sites, palette=colors,
+                    legend=False, ax=ax, width=0.5)
         ax.set_title(feat, fontsize=10)
         ax.set_xlabel("")
     fig.suptitle("Acoustic Features by CSE Site", fontsize=11)
@@ -173,10 +175,11 @@ def main() -> None:
              len(manifest), list(manifest["site"].unique()))
 
     if not args.all:
-        # Sample per_site files from each site
+        # Sample per_site files from each site. Use groupby().head() (NOT
+        # .apply) so the grouping column "site" is preserved as a column.
         manifest = (
             manifest.groupby("site", group_keys=False)
-            .apply(lambda g: g.head(args.per_site))
+            .head(args.per_site)
             .reset_index(drop=True)
         )
         log.info("Sampled %d files (%d per site)", len(manifest), args.per_site)

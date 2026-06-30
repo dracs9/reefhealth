@@ -130,6 +130,49 @@ def load_segments(
     )
 
 
+def load_clip(
+    path: str | Path,
+    target_sr: int = SURFPERCH_SR,
+    target_len: int = SURFPERCH_SEGMENT_SAMPLES,
+) -> np.ndarray:
+    """Load a SHORT clip and return one SurfPerch-ready (target_len,) waveform.
+
+    Unlike ``load_segments`` (which discards sub-segment tails), this is for
+    clips shorter than 5 s — e.g. ReefSet's 1.88 s @ 16 kHz examples. The clip
+    is downmixed to mono, resampled to ``target_sr``, peak-normalised, and
+    centre-padded / trimmed to exactly ``target_len`` samples (5 s @ 32 kHz).
+
+    Centre-padding (rather than tail-padding) keeps the event near the middle of
+    the SurfPerch receptive field, matching how short clips are typically
+    presented to the model.
+    """
+    path = Path(path)
+    y, sr = sf.read(str(path), dtype="float32", always_2d=False)
+    if y.ndim > 1:
+        y = y.mean(axis=1)
+
+    if sr != target_sr:
+        y = librosa.resample(y, orig_sr=sr, target_sr=target_sr)
+
+    y = _peak_normalise(y)
+    y = _centre_pad_or_trim(y, target_len)
+    return y.astype(np.float32)
+
+
+def _centre_pad_or_trim(x: np.ndarray, target_len: int) -> np.ndarray:
+    """Centre the signal in a target_len buffer (pad both sides, or centre-crop)."""
+    n = len(x)
+    if n == target_len:
+        return x
+    if n > target_len:
+        start = (n - target_len) // 2
+        return x[start : start + target_len]
+    pad_total = target_len - n
+    left = pad_total // 2
+    right = pad_total - left
+    return np.pad(x, (left, right))
+
+
 def _peak_normalise(x: np.ndarray, eps: float = 1e-8) -> np.ndarray:
     """Peak-normalise to [-1, 1], leaving silence unchanged."""
     peak = np.max(np.abs(x))

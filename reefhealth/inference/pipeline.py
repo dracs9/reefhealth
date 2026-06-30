@@ -30,18 +30,15 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from reefhealth.datasets.lamont2021 import FISH_SOUND_TYPES
 from reefhealth.features.ecoacoustic_indices import compute_lamont_indices
-from reefhealth.features.surfperch_features import (
-    fish_call_presence_batch,
-    recording_fish_features,
-    FISH_SOUND_TYPES,
-)
 from reefhealth.health.index_health import (
     CLASS_NAMES,
     ReefHealthEstimator,
     health_score_from_proba,
 )
 from reefhealth.models.backbones.surfperch import SurfPerchBackbone
+from reefhealth.models.reefset_probe import ReefSetProbe, DEFAULT_PROBE_PATH
 from reefhealth.paths import CHECKPOINTS_DIR
 from reefhealth.preprocessing.audio import load_segments, AudioFile
 
@@ -92,6 +89,26 @@ class RecordingResult:
     segment_results: list[SegmentResult]
     # Embedding centroid (mean over segments) for optional downstream use
     embedding_mean: np.ndarray    # (1280,)
+    # Validated soundscape profile: mean ReefSet-probe probability per sound
+    # class over segments (empty if no probe). This is the ecologically
+    # meaningful, validated output — unlike the health score on out-of-domain
+    # audio, these detections were validated at 0.85 acc on ReefSet.
+    soundscape_profile: dict[str, float] = field(default_factory=dict)
+
+    def top_sounds(self, k: int = 6) -> list[tuple[str, float]]:
+        """Top-k detected sound classes by mean probability."""
+        return sorted(self.soundscape_profile.items(),
+                      key=lambda kv: -kv[1])[:k]
+
+    def anthropogenic_fraction(self) -> float:
+        """Mean probability mass on anthropogenic (boat/bomb/mechanical) classes."""
+        return float(sum(v for k, v in self.soundscape_profile.items()
+                         if k.startswith("anthrop")))
+
+    def biophony_fraction(self) -> float:
+        """Mean probability mass on biophony (bioph_*) classes."""
+        return float(sum(v for k, v in self.soundscape_profile.items()
+                         if k.startswith("bioph")))
 
     def time_series_df(self) -> pd.DataFrame:
         """Return a DataFrame of per-segment health scores over time."""
@@ -121,6 +138,11 @@ class RecordingResult:
         ]
         detected = [k for k in FISH_SOUND_TYPES if self.features.get(k, 0)]
         lines.append(f"Calls present: {detected or 'none'}")
+        if self.soundscape_profile:
+            top = "  ".join(f"{n}={p:.2f}" for n, p in self.top_sounds(5))
+            lines.append(f"Top sounds   : {top}")
+            lines.append(f"Biophony/Anthrop: {self.biophony_fraction():.2f} / "
+                         f"{self.anthropogenic_fraction():.2f}")
         return "\n".join(lines)
 
 
@@ -144,27 +166,48 @@ class ReefHealthPipeline:
         self,
         health_estimator: ReefHealthEstimator,
         backbone: Optional[SurfPerchBackbone] = None,
+        reefset_probe: Optional[ReefSetProbe] = None,
+        fish_threshold: float = 0.15,
         batch_size: int = 16,
     ) -> None:
         self.health_estimator = health_estimator
         self.backbone = backbone or SurfPerchBackbone(batch_size=batch_size)
+        self.reefset_probe = reefset_probe
+        self.fish_threshold = fish_threshold
+        if self.reefset_probe is None:
+            warnings.warn(
+                "No ReefSetProbe loaded — fish-call features will be all-zero. "
+                "Train one with scripts/train_reefset_probe.py.",
+                stacklevel=2,
+            )
 
     @classmethod
     def from_checkpoint(
         cls,
         estimator_name: str = "logistic_regression",
         ckpt_dir: Path = CHECKPOINTS_DIR,
+        probe_path: Path = DEFAULT_PROBE_PATH,
+        fish_threshold: float = 0.15,
         batch_size: int = 16,
     ) -> "ReefHealthPipeline":
-        """Load a saved ReefHealthEstimator and return a ready pipeline."""
+        """Load the saved health estimator + ReefSet probe and build a pipeline."""
         ckpt_path = ckpt_dir / f"index_health_{estimator_name}.pkl"
         if not ckpt_path.exists():
             raise FileNotFoundError(
                 f"Checkpoint not found: {ckpt_path}\n"
-                "Run scripts/run_health_baseline.py --save-model first."
+                "Run scripts/train_health_model.py --save-best first."
             )
         estimator = ReefHealthEstimator.load(ckpt_path)
-        return cls(health_estimator=estimator, batch_size=batch_size)
+
+        probe = None
+        if Path(probe_path).exists():
+            probe = ReefSetProbe.load(probe_path)
+        return cls(
+            health_estimator=estimator,
+            reefset_probe=probe,
+            fish_threshold=fish_threshold,
+            batch_size=batch_size,
+        )
 
     # ------------------------------------------------------------------ #
     # Main entry point
@@ -195,15 +238,29 @@ class ReefHealthPipeline:
             idx = compute_lamont_indices(seg.waveform_native, seg.native_sr)
             index_rows.append(idx)
 
-        # ---- Step 2: SurfPerch embeddings + reef logits (32 kHz) -------
+        # ---- Step 2: SurfPerch embeddings (32 kHz) ---------------------
         batch_32k = np.stack([s.waveform_32k for s in audio.segments])
-        embeddings, reef_logits = self.backbone.embed_segments_batched(
+        embeddings, _reef_logits = self.backbone.embed_segments_batched(
             list(batch_32k)
         )
 
-        # ---- Step 3: fish-call features from reef logits ---------------
-        fish_presence_batch = fish_call_presence_batch(reef_logits)  # (N, 10)
+        # ---- Step 3: fish-call features from the ReefSet embedding probe
         fish_cols = list(FISH_SOUND_TYPES)
+        soundscape_profile: dict[str, float] = {}
+        if self.reefset_probe is not None:
+            fish_presence_batch = self.reefset_probe.fish_call_presence_batch(
+                embeddings, threshold=self.fish_threshold
+            )  # (N, 10)
+            # Validated soundscape profile: mean probe probability per class
+            class_proba = self.reefset_probe.predict_proba(embeddings)   # (N, C)
+            mean_p = class_proba.mean(axis=0)
+            soundscape_profile = {
+                c: float(mean_p[k]) for k, c in enumerate(self.reefset_probe.classes)
+            }
+        else:
+            # No probe: emit zeros (logit head is known-broken — never use it)
+            fish_presence_batch = np.zeros((len(embeddings), len(fish_cols)),
+                                           dtype=np.int32)
 
         # ---- Step 4: assemble feature vector per segment ---------------
         seg_feature_rows: list[dict[str, float]] = []
@@ -265,6 +322,7 @@ class ReefHealthPipeline:
             class_probabilities={c: float(rec_proba[k]) for k, c in enumerate(CLASS_NAMES)},
             segment_results=seg_results,
             embedding_mean=embeddings.mean(axis=0),
+            soundscape_profile=soundscape_profile,
         )
 
     @staticmethod
@@ -336,6 +394,7 @@ class ReefHealthPipeline:
                 print(f"  [{i+1}/{n}] {Path(row['path']).name} | "
                       f"score={res.health_score:.1f} | {res.predicted_class}")
 
+            top = res.top_sounds(1)
             rec_row = {
                 "path": str(row["path"]),
                 "site": res.site,
@@ -343,6 +402,11 @@ class ReefHealthPipeline:
                 "health_score": res.health_score,
                 "predicted_class": res.predicted_class,
                 **{f"P({c})": res.class_probabilities[c] for c in CLASS_NAMES},
+                # Validated soundscape descriptors (from the ReefSet probe)
+                "dominant_sound": top[0][0] if top else "",
+                "dominant_sound_p": round(top[0][1], 3) if top else 0.0,
+                "biophony_frac": round(res.biophony_fraction(), 3),
+                "anthrop_frac": round(res.anthropogenic_fraction(), 3),
                 **res.features,
             }
             results.append(rec_row)

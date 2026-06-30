@@ -1,28 +1,15 @@
-"""Map SurfPerch reef-label logits to Lamont 2021-compatible fish-call features.
+"""Map SurfPerch outputs to Lamont 2021-compatible fish-call features.
 
-The Lamont 2021 dataset contains 10 binary fish-call-type presence columns
-(Growl, Knock, Grunt, …) annotated by expert listeners. SurfPerch outputs
-log-probabilities for 38 reef sound classes (bioph_growl, bioph_knock, …).
+PREFERRED PATH — embedding probe (see reefhealth.models.reefset_probe)
+----------------------------------------------------------------------
+SurfPerch's ``reef_label`` head is a weak auxiliary output: top-1 accuracy on
+labeled ReefSet clips is ~random (0.014). DO NOT use the logit functions below
+for real detection — they never fire. Instead use ``ReefSetProbe``, a calibrated
+classifier on SurfPerch's 1280-d EMBEDDINGS that reaches ~0.81 balanced accuracy
+across 37 reef sound classes. Train it with ``scripts/train_reefset_probe.py``.
 
-This module provides a best-effort mapping from SurfPerch logit vectors to the
-same binary presence features + the derived Phonic Richness count. The mapping
-is approximate — SurfPerch was trained on global reef recordings while Lamont's
-annotations target Sulawesi reef species — but the overlap for major categories
-(Growl, Knock, Croak, Whoop) is acoustically reasonable.
-
-Uncertainty note
-----------------
-Three Lamont columns (Raspberry, Purr, Laugh) have no unambiguous SurfPerch
-equivalent. They are approximated from acoustically adjacent classes and should
-be treated with additional caution in any analysis. The Phonic Richness
-aggregation is robust to individual column errors because it sums over all 10.
-
-Threshold
----------
-A probability threshold of PRESENCE_THRESHOLD (default 0.15) is applied to
-each SurfPerch class before OR-combining across the group. This was chosen to
-match the typical ~15-50% presence rates seen in the Lamont healthy habitats
-without saturating the degraded class. Treat it as a hyperparameter.
+The legacy logit-mapping functions are retained only for the diagnostic scripts
+that demonstrated they don't work; production features come from the probe.
 """
 
 from __future__ import annotations
