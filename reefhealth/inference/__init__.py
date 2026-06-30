@@ -1,9 +1,7 @@
-"""End-to-end inference: hydrophone audio -> Reef Health Score.
-
-Wires preprocessing -> backbone embeddings + indices -> event detection ->
-health model. Implemented in ROADMAP step 8.
-"""
+"""End-to-end inference: hydrophone audio -> Reef Health Score."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from reefhealth.inference.pipeline import ReefHealthPipeline, RecordingResult, SegmentResult
+
+__all__ = ["ReefHealthPipeline", "RecordingResult", "SegmentResult"]

@@ -28,18 +28,23 @@ data on hand.
 1. ✅ **Scientific reframing** — adopt the index→health bridge. *(done: design)*
 2. ✅ **Repo restructure + config system** — `reefhealth/` package, typed
    `Config`, retire duplicate code to `legacy/`. *(done)*
-3. **Lamont ground-truth EDA** — distributions of indices by habitat; which
-   indices separate Healthy/Degraded/Restored; correlation with coral cover.
-4. **Index → health model** — ecoacoustic index implementations
-   (`features/ecoacoustic_indices.py`) + classifier/regressor with
-   **site-grouped CV** (n≈92). Deliver Reef Health Score (0–100) + class.
-5. ✅ **SurfPerch embedding extractor** — `.venv-tf` (TF 2.21 / Py3.11), model
-   inspected (input: (B,160000)@32kHz; embedding: (B,1280); reef_label: (B,38)).
-   `scripts/export_surfperch_embeddings.py` tested end-to-end. Embeddings cached
-   to `artifacts/embeddings/surfperch_embeddings.npz`. Run full export:
-   `.venv-tf/Scripts/python.exe scripts/export_surfperch_embeddings.py`
-6. **Audio pipeline** — CSE recording index, loader, segmentation, normalisation;
-   compute indices + embeddings over field audio → feed the health model.
+3. ✅ **Lamont ground-truth EDA** — KW tests, pairwise Mann-Whitney, Spearman
+   vs coral cover, violin/heatmap/scatter figures. 10+ figures in
+   `artifacts/figures/lamont_eda/`. ACI_HF most discriminative (KW p=0.003).
+4. ✅ **Index → health model** — ACI/SPL/fish-call/phonic richness features;
+   RF/GBM/SVM/LR with CalibratedClassifierCV; LOSO-CV; health score = ordinal
+   expected value 0–100. Best: LR (balanced-acc ~0.58 LOSO, pessimistic lower
+   bound due to confounded site design). Saved to
+   `artifacts/checkpoints/index_health_logistic_regression.pkl`.
+5. ✅ **SurfPerch embedding extractor** — single `.venv` (TF 2.21 + PyTorch
+   cu130, Py3.13, uv-managed). Model inspected, `embed_segments_batched`
+   tested. `scripts/export_surfperch_embeddings.py` available.
+6. ✅ **Audio pipeline + inference** — `preprocessing/audio.py` (two-pass:
+   native SR for ACI/SPL, 32 kHz for SurfPerch); `features/ecoacoustic_indices.py`
+   (ACI + dBFS SPL); `features/surfperch_features.py` (reef logits → Lamont
+   fish-call presence + phonic richness); `datasets/coral_sound_explorer.py`
+   (recording manifest); `inference/pipeline.py` (ReefHealthPipeline end-to-end).
+   Run: `python scripts/run_inference.py --per-site 3`
 7. **Sound-event detection** — fish-call / snapping-shrimp / boat-noise detectors
    (SurfPerch `reef_label.csv` taxonomy) feeding ecological features.
 8. **End-to-end inference** — hydrophone WAV → Reef Health Score, with
