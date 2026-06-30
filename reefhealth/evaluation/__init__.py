@@ -1,8 +1,7 @@
-"""Evaluation: grouped CV, metrics, confusion matrices, calibration plots.
-
-Implemented alongside the health layer (ROADMAP step 4) and training (step 7).
-"""
+"""Evaluation: grouped CV, metrics, confusion matrices, calibration plots."""
 
 from __future__ import annotations
 
-__all__: list[str] = []
+from reefhealth.evaluation.grouped_cv import LOSOResult, LOSOFold, run_loso_cv
+
+__all__ = ["LOSOResult", "LOSOFold", "run_loso_cv"]
