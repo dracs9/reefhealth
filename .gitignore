@@ -1,0 +1,21 @@
+# environments
+.venv/
+__pycache__/
+*.pyc
+
+# artifacts / outputs
+artifacts/
+*.pth
+*.ckpt
+
+# large raw data & models (keep out of VCS; document provenance instead)
+datasets/
+ReefSet_v1.0/dataset/
+surfperch-tensorflow2-1-v1/
+ReefSet_v1.0/*.json
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
+.claude/

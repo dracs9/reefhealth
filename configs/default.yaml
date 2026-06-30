@@ -1,0 +1,30 @@
+# Default experiment configuration.
+# Only override what differs from the dataclass defaults in reefhealth/config.py.
+# A copy of the fully-resolved config is snapshotted per run for reproducibility.
+
+experiment_name: default
+seed: 1337
+device: auto
+
+audio:
+  sample_rate: 32000      # matches SurfPerch front-end
+  segment_seconds: 5.0
+  normalize: peak
+
+backbone:
+  name: surfperch         # {surfperch, panns, none}
+  freeze: true
+  cache_embeddings: true
+
+health:
+  classes: [Degraded, Restored, Healthy]
+  regression_score: true
+  cv_group_key: Site
+
+train:
+  epochs: 50
+  batch_size: 32
+  lr: 0.001
+  mixed_precision: true
+  spec_augment: true
+  class_balanced_loss: true
