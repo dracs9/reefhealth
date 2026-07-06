@@ -40,9 +40,24 @@ dependencies = [
 [project.optional-dependencies]
 viz = ["umap-learn"]
 dev = ["pytest", "ruff", "tensorboard"]
+# reef_ai autonomous-station platform layer (API, persistence, scheduling).
+platform = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy>=2.0",
+    "apscheduler",
+    "httpx",            # FastAPI TestClient (tests)
+]
 
 [tool.setuptools.packages.find]
 include = ["reefhealth*", "reef_ai*"]
+
+[tool.pytest.ini_options]
+# Slow tests load TensorFlow/SurfPerch; deselect by default, opt in with `-m slow`.
+addopts = "-m 'not slow'"
+markers = [
+    "slow: loads TensorFlow/SurfPerch checkpoints; run explicitly with -m slow",
+]
 
 # ---------------------------------------------------------------------------
 # uv: source PyTorch from the CUDA 13.0 index so GPU builds are selected.
