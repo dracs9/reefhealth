@@ -1,0 +1,49 @@
+"""Run one (or more) autonomous reef-restoration experiment cycles.
+
+Simulation-first: uses mock hardware (MockHydrophone serves real reef WAVs).
+By default uses the fast, TF-free heuristic assessor; pass ``--backend pipeline``
+to use the validated ReefHealthPipeline (loads TensorFlow + SurfPerch).
+
+Examples
+--------
+    .\\.venv\\Scripts\\python.exe scripts\\run_station_cycle.py
+    .\\.venv\\Scripts\\python.exe scripts\\run_station_cycle.py --cycles 3
+    .\\.venv\\Scripts\\python.exe scripts\\run_station_cycle.py --backend pipeline
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from reef_ai.config import PlatformConfig          # noqa: E402
+from reef_ai.station import build_station           # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--cycles", type=int, default=1, help="number of cycles to run")
+    ap.add_argument("--backend", choices=["heuristic", "pipeline"], default="heuristic")
+    ap.add_argument("--hour", type=int, default=None, help="override local hour (0-23)")
+    args = ap.parse_args()
+
+    cfg = PlatformConfig(assessor_backend=args.backend)
+    station = build_station(cfg)
+    print(f"Station '{cfg.deployment_id}' | backend={cfg.assessor_backend} | "
+          f"sounds={station.library.count()}\n")
+
+    for i in range(args.cycles):
+        out = station.runner.run_cycle(now_hour=args.hour)
+        print(f"===== CYCLE {i + 1}/{args.cycles} (experiment {out['experiment_id']}) =====")
+        print(f"decision: {out['decision_reason']}")
+        print(f"assessment validated: {out['validated_assessment']} "
+              f"({out['model_version']})")
+        print(out["report"])
+        print()
+
+
+if __name__ == "__main__":
+    main()

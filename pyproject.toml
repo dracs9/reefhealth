@@ -42,7 +42,7 @@ viz = ["umap-learn"]
 dev = ["pytest", "ruff", "tensorboard"]
 
 [tool.setuptools.packages.find]
-include = ["reefhealth*"]
+include = ["reefhealth*", "reef_ai*"]
 
 # ---------------------------------------------------------------------------
 # uv: source PyTorch from the CUDA 13.0 index so GPU builds are selected.
