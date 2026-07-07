@@ -16,11 +16,8 @@ pyyaml
 tqdm
 matplotlib
 seaborn
-
-[dev]
-pytest
-ruff
-tensorboard
-
-[viz]
-umap-learn
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+apscheduler
+httpx

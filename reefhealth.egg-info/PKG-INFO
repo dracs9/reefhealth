@@ -23,12 +23,11 @@ Requires-Dist: pyyaml
 Requires-Dist: tqdm
 Requires-Dist: matplotlib
 Requires-Dist: seaborn
-Provides-Extra: viz
-Requires-Dist: umap-learn; extra == "viz"
-Provides-Extra: dev
-Requires-Dist: pytest; extra == "dev"
-Requires-Dist: ruff; extra == "dev"
-Requires-Dist: tensorboard; extra == "dev"
+Requires-Dist: fastapi
+Requires-Dist: uvicorn[standard]
+Requires-Dist: sqlalchemy>=2.0
+Requires-Dist: apscheduler
+Requires-Dist: httpx
 
 # reefhealth — Coral Reef Health from Underwater Bioacoustics
 

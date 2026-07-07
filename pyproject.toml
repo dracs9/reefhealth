@@ -35,19 +35,17 @@ dependencies = [
     # plotting
     "matplotlib",
     "seaborn",
-]
-
-[project.optional-dependencies]
-viz = ["umap-learn"]
-dev = ["pytest", "ruff", "tensorboard"]
-# reef_ai autonomous-station platform layer (API, persistence, scheduling).
-platform = [
+    # API
     "fastapi",
     "uvicorn[standard]",
     "sqlalchemy>=2.0",
     "apscheduler",
     "httpx",            # FastAPI TestClient (tests)
 ]
+
+[dependency-groups]
+viz = ["umap-learn"]
+dev = ["pytest", "ruff", "tensorboard"]
 
 [tool.setuptools.packages.find]
 include = ["reefhealth*", "reef_ai*"]
@@ -64,15 +62,22 @@ markers = [
 # The "explicit = true" flag means uv only looks at this index for torch-
 # family packages, not for everything else (avoids shadowing PyPI).
 # ---------------------------------------------------------------------------
+
+[tool.uv]
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'"
+]
+
 [tool.uv.sources]
-torch     = [{ index = "pytorch-cu130" }]
-torchaudio  = [{ index = "pytorch-cu130" }]
-torchvision = [{ index = "pytorch-cu130" }]
+torch = { index = "pytorch-cu130", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" }
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'"  }]
+torchaudio = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'"  }]
 
 [[tool.uv.index]]
-name     = "pytorch-cu130"
-url      = "https://download.pytorch.org/whl/cu130"
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
 explicit = true
+
 
 [tool.ruff]
 line-length = 100
