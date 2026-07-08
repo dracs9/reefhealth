@@ -76,6 +76,11 @@ class PlatformConfig:
     assessor_backend: str = "heuristic"
     health_estimator_name: str = "logistic_regression"
 
+    # Speaker backend: "mock" (log only, silent) or "laptop" (audible playback
+    # through the host's default output device via sounddevice).
+    speaker_backend: str = "mock"
+    speaker_blocking: bool = False   # if laptop: wait for playback to finish
+
     seed: int = 1337
     thresholds: DecisionThresholds = field(default_factory=DecisionThresholds)
     playback: PlaybackCaps = field(default_factory=PlaybackCaps)

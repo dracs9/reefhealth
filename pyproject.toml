@@ -21,6 +21,7 @@ dependencies = [
     # audio
     "librosa",
     "soundfile",
+    "sounddevice",      # real-speaker playback (LaptopSpeaker driver)
     # data / science
     "numpy>=1.24",
     "scipy",

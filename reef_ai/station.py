@@ -55,7 +55,7 @@ def build_station(
     )
 
     hydrophone = hydrophone or MockHydrophone(cfg.capture_pool_dir, seed=cfg.seed)
-    speaker = speaker or MockSpeaker(audible=False)
+    speaker = speaker or _build_speaker(cfg)
     sensors = sensors if sensors is not None else MockSensorArray(seed=cfg.seed)
     assessor = assessor or ReefAssessor.from_config(cfg)
 
@@ -100,3 +100,25 @@ def build_station(
         library=library,
         runner=runner,
     )
+
+
+def _build_speaker(cfg: PlatformConfig) -> Speaker:
+    """Select a speaker driver from config. Defaults to the silent mock.
+
+    ``speaker_backend="laptop"`` emits audibly through the host's default output
+    device; if the audio backend is unavailable we fall back to the mock so the
+    station still runs (in simulation nothing depends on real sound being heard).
+    """
+    if cfg.speaker_backend == "laptop":
+        try:
+            from reef_ai.hardware.local_speaker import LaptopSpeaker
+
+            return LaptopSpeaker(blocking=cfg.speaker_blocking)
+        except Exception as exc:  # no PortAudio / no output device
+            import logging
+
+            logging.getLogger("reef_ai.station").warning(
+                "speaker_backend='laptop' unavailable (%s); using silent MockSpeaker", exc
+            )
+            return MockSpeaker(audible=False)
+    return MockSpeaker(audible=False)

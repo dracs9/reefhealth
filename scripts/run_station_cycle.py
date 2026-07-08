@@ -28,9 +28,17 @@ def main() -> None:
     ap.add_argument("--cycles", type=int, default=1, help="number of cycles to run")
     ap.add_argument("--backend", choices=["heuristic", "pipeline"], default="heuristic")
     ap.add_argument("--hour", type=int, default=None, help="override local hour (0-23)")
+    ap.add_argument("--speaker", choices=["mock", "laptop"], default="mock",
+                    help="'laptop' emits playback audibly through the local speakers")
+    ap.add_argument("--speaker-blocking", action="store_true",
+                    help="with --speaker laptop, wait for each playback to finish")
     args = ap.parse_args()
 
-    cfg = PlatformConfig(assessor_backend=args.backend)
+    cfg = PlatformConfig(
+        assessor_backend=args.backend,
+        speaker_backend=args.speaker,
+        speaker_blocking=args.speaker_blocking,
+    )
     station = build_station(cfg)
     print(f"Station '{cfg.deployment_id}' | backend={cfg.assessor_backend} | "
           f"sounds={station.library.count()}\n")

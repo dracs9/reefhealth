@@ -3,6 +3,8 @@
 .venv-tf/
 __pycache__/
 *.pyc
+.pytest_cache/
+
 
 # artifacts / outputs
 artifacts/
