@@ -1,6 +1,6 @@
 """reefhealth — coral-reef ecological health estimation from underwater bioacoustics.
 
-The package is organised around the *index -> health bridge* design (see ROADMAP.md):
+The package is organised around the *index -> health bridge* design:
 
     audio
       -> preprocessing            (load / resample / segment)

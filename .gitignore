@@ -5,6 +5,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# build artifacts
+*.egg-info/
+
 
 # artifacts / outputs
 artifacts/

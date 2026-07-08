@@ -21,7 +21,7 @@ from reefhealth.datasets.lamont2021 import FISH_SOUND_TYPES
 PRESENCE_THRESHOLD = 0.15  # probability threshold for "class is present"
 
 # Index of each SurfPerch reef label (0-based, after removing 'all_reefs').
-# Confirmed by scripts/inspect_surfperch.py output.
+# Confirmed empirically against the SurfPerch SavedModel signature.
 _REEF_LABEL_NAMES: list[str] = [
     "anthrop", "anthrop_boat_engine", "anthrop_bomb", "anthrop_mechanical",
     "bioph", "bioph_cascading_saw", "bioph_chatter", "bioph_chorus",

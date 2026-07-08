@@ -5,7 +5,7 @@ from Perch. Used here as a FROZEN embedding extractor following the
 SurfPerch-paper transfer workflow: waveform -> 1280-dim embedding vector, then
 a shallow probe is trained downstream.
 
-Model I/O (confirmed by scripts/inspect_surfperch.py):
+Model I/O (confirmed empirically against the SavedModel signature):
   input  'inputs'     : (batch, 160000) float32   — 5 s @ 32 kHz
   output 'embedding'  : (batch, 1280)   float32   — backbone features (use this)
   output 'reef_label' : (batch, 38)     float32   — log-prob of 38 reef events
@@ -17,11 +17,11 @@ Reef-label taxonomy (38 classes from reef_label.csv, excluding meta 'all_reefs')
   bioph_*   — biophony (fish sounds, crackle, snapping shrimp-adjacent, …)
   geoph_*   — geophony (ambient, waves)
 
-Constraint: this module requires tensorflow (the [tf] extra). The import is
-deferred so ``import reefhealth`` never pulls TF into the PyTorch process.
-The preferred deployment pattern is to run embed() once via
-scripts/export_surfperch_embeddings.py and cache the results to
-artifacts/embeddings/surfperch_embeddings.npz.
+Constraint: this module requires tensorflow (installed in the project venv).
+The import is deferred so ``import reefhealth`` never pulls TF into the PyTorch
+process. The preferred deployment pattern is to run embed() once and cache the
+results to artifacts/embeddings/*.npz (as the training scripts do, e.g.
+scripts/train_reefset_probe.py --reuse-cache).
 
 Reference: Williams et al. (2024) "Leveraging the potential of large language
 models in bioacoustics." arXiv 2406.12206.
@@ -100,9 +100,8 @@ class SurfPerchBackbone:
         except ImportError as e:
             raise ImportError(
                 "TensorFlow is not installed in the current environment.\n"
-                "Install it with: pip install -e '.[tf]'\n"
-                "Or run the export script from the dedicated .venv-tf environment:\n"
-                "  .venv-tf/Scripts/python.exe scripts/export_surfperch_embeddings.py"
+                "Install it into the project venv with:\n"
+                "  uv pip install tensorflow==2.21.0 --python .venv/Scripts/python.exe"
             ) from e
 
         if not self.model_dir.exists():
