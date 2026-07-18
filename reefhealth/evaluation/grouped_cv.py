@@ -37,10 +37,11 @@ from sklearn.model_selection import GroupKFold
 @dataclass
 class LOSOFold:
     """Results from a single leave-one-site-out fold."""
+
     held_out_site: str
     y_true: np.ndarray
     y_pred: np.ndarray
-    y_proba: np.ndarray        # (n_test, n_classes) — calibrated probabilities
+    y_proba: np.ndarray  # (n_test, n_classes) — calibrated probabilities
     classes_in_train: list[int]
     classes_in_test: list[int]
     balanced_accuracy: float
@@ -50,6 +51,7 @@ class LOSOFold:
 @dataclass
 class LOSOResult:
     """Aggregated results across all LOSO folds."""
+
     folds: list[LOSOFold]
     class_names: tuple[str, ...]
 
@@ -69,32 +71,33 @@ class LOSOResult:
 
     @property
     def macro_f1(self) -> float:
-        return f1_score(self.y_true_all, self.y_pred_all, average="macro",
-                        zero_division=0)
+        return f1_score(self.y_true_all, self.y_pred_all, average="macro", zero_division=0)
 
     @property
     def confusion_matrix(self) -> np.ndarray:
-        return confusion_matrix(self.y_true_all, self.y_pred_all,
-                                labels=range(len(self.class_names)))
+        return confusion_matrix(
+            self.y_true_all, self.y_pred_all, labels=range(len(self.class_names))
+        )
 
     def per_fold_summary(self) -> pd.DataFrame:
         """Per-fold balanced accuracy and macro F1."""
         rows = []
         for f in self.folds:
-            rows.append({
-                "held_out": f.held_out_site,
-                "n_test": len(f.y_true),
-                "classes_train": f.classes_in_train,
-                "classes_test": f.classes_in_test,
-                "balanced_acc": round(f.balanced_accuracy, 3),
-                "macro_f1": round(f.macro_f1, 3),
-            })
+            rows.append(
+                {
+                    "held_out": f.held_out_site,
+                    "n_test": len(f.y_true),
+                    "classes_train": f.classes_in_train,
+                    "classes_test": f.classes_in_test,
+                    "balanced_acc": round(f.balanced_accuracy, 3),
+                    "macro_f1": round(f.macro_f1, 3),
+                }
+            )
         return pd.DataFrame(rows)
 
     def classification_report(self) -> str:
         return classification_report(
-            self.y_true_all, self.y_pred_all,
-            target_names=self.class_names, zero_division=0
+            self.y_true_all, self.y_pred_all, target_names=self.class_names, zero_division=0
         )
 
     def print_summary(self) -> None:
@@ -107,7 +110,7 @@ class LOSOResult:
 
 
 def run_loso_cv(
-    estimator,          # sklearn-compatible estimator (must have predict_proba)
+    estimator,  # sklearn-compatible estimator (must have predict_proba)
     X: np.ndarray,
     y: np.ndarray,
     groups: np.ndarray,
@@ -144,16 +147,18 @@ def run_loso_cv(
         # subset of classes in this training fold (class-absence issue).
         y_proba = _expand_proba(y_proba, est.classes_, len(class_names))
 
-        folds.append(LOSOFold(
-            held_out_site=site_held,
-            y_true=y_te,
-            y_pred=y_pred,
-            y_proba=y_proba,
-            classes_in_train=sorted(set(y_tr.tolist())),
-            classes_in_test=sorted(set(y_te.tolist())),
-            balanced_accuracy=balanced_accuracy_score(y_te, y_pred),
-            macro_f1=f1_score(y_te, y_pred, average="macro", zero_division=0),
-        ))
+        folds.append(
+            LOSOFold(
+                held_out_site=site_held,
+                y_true=y_te,
+                y_pred=y_pred,
+                y_proba=y_proba,
+                classes_in_train=sorted(set(y_tr.tolist())),
+                classes_in_test=sorted(set(y_te.tolist())),
+                balanced_accuracy=balanced_accuracy_score(y_te, y_pred),
+                macro_f1=f1_score(y_te, y_pred, average="macro", zero_division=0),
+            )
+        )
 
     return LOSOResult(folds=folds, class_names=class_names)
 
@@ -164,6 +169,7 @@ def run_loso_cv(
 def _clone(estimator: Any) -> Any:
     """Sklearn clone — deferred import to keep this module TF-free."""
     from sklearn.base import clone
+
     return clone(estimator)
 
 

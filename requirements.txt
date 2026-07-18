@@ -1,9 +1,0 @@
-librosa
-numpy
-pandas
-scikit-learn
-matplotlib
-seaborn
-tensorflow
-umap-learn
-tqdm
