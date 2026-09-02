@@ -259,6 +259,7 @@ def main() -> None:
                      "region": args.region, "classes": ["Degraded", "Healthy"],
                      "embedding_dim": d.X.shape[1], "trained_on": "Bontosua (mixed-condition)",
                      "crosssite_seg_bal_acc": round(m_seg["balanced_acc"], 3),
+                     "crosssite_seg_auc": round(m_seg["auc"], 3),
                      "crosssite_reef_bal_acc": round(m_reef["balanced_acc"], 3),
                      "crosssite_reef_auc": round(m_reef["auc"], 3)}, fh)
     print(f"\nSaved deployable model (trained on mixed-condition site) → {out}")
