@@ -1,55 +1,76 @@
-"""Real speaker driver: emit soundscapes through the local machine's speakers.
+"""Sound-device speaker drivers: the shared base and the host-audio driver.
 
-This is the first non-mock ``Speaker`` implementation. It plays a WAV through
-the host's default audio output device (the laptop speakers on a dev machine)
-using ``sounddevice`` + ``soundfile``. Use it to *hear* what the restoration
-platform would broadcast underwater before deploying real hardware.
+``SoundDeviceSpeaker`` holds everything the laptop driver and the amplified
+underwater projector (``reef_ai.hardware.pi_speaker.I2SSpeaker``) have in
+common: read the WAV, fit it to the requested window, apply a gain, hand it to
+PortAudio, and report a :class:`PlaybackHandle`. Subclasses add hardware
+concerns (amplifier enable line, calibrated level mapping) by overriding the
+``_before_play`` / ``_after_play`` / ``_map_volume`` hooks.
+
+``LaptopSpeaker`` plays through the host's audio output on a dev machine — use
+it to *hear* what the platform would broadcast underwater before deploying.
 
 Design choices
 --------------
-* Non-blocking by default: ``play`` returns immediately and audio continues in
-  the background, matching ``MockSpeaker`` semantics so the station loop is not
-  stalled for the (up to 15 min) playback window. Pass ``blocking=True`` to wait.
+* Blocking by default: ``play`` waits for the stream to drain and reports a
+  **measured** ``ended_at``. The experiment loop needs a real end time, or the
+  post-playback capture records the station's own stimulus. Pass
+  ``blocking=False`` for a fire-and-forget dev-machine preview.
 * Looping: restoration windows (minutes) are longer than a single reef clip
   (seconds), so the clip is tiled to fill ``duration_s`` — the same soundscape
   repeated, not silence padding.
-* Volume is a plain linear gain in 0..1; the ``PlaybackController`` has already
-  clamped it to the configured safety cap before we see it.
+* The output device is passed explicitly on every call; the global
+  ``sounddevice`` default is never mutated.
 * Import of ``sounddevice`` is deferred to construction so the platform still
   imports on headless/CI machines that lack an audio backend.
 """
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Optional, Union
 
 import numpy as np
 
+from reef_ai.hardware.errors import HardwareError
 from reef_ai.hardware.interfaces import PlaybackHandle
 
+# Poll interval when waiting on a stream with a timeout.
+_WAIT_POLL_S = 0.05
 
-class LaptopSpeaker:
-    """Play soundscapes through the host machine's default output device.
+
+class SoundDeviceSpeaker:
+    """Play soundscapes through a PortAudio output device.
 
     Parameters
     ----------
     blocking:
-        If True, ``play`` waits for playback to finish before returning.
+        If True (default), ``play`` waits for playback to finish and reports a
+        measured end time.
     device:
-        Optional sounddevice output device (index or name substring). ``None``
-        uses the system default (the laptop speakers).
+        sounddevice output device (index or name substring). ``None`` uses the
+        system default — acceptable on a dev machine, never on hardware.
     """
 
-    def __init__(self, blocking: bool = False, device: int | str | None = None) -> None:
-        # Import here so a machine without PortAudio can still import reef_ai.
-        import sounddevice as sd  # noqa: F401  (validates the backend exists)
+    # Real output: the experiment loop must wait for emission to finish and
+    # let the water settle before recording the response.
+    emits_sound = True
+
+    def __init__(
+        self,
+        blocking: bool = True,
+        device: Optional[Union[int, str]] = None,
+    ) -> None:
+        try:
+            import sounddevice as sd
+        except Exception as exc:  # pragma: no cover - depends on host audio stack
+            raise HardwareError(f"{type(self).__name__}: audio backend unavailable ({exc})") from exc
 
         self._sd = sd
         self.blocking = blocking
         self.device = device
-        if device is not None:
-            sd.default.device = device
         self._stopped = False
 
     # -- Speaker protocol ---------------------------------------------------
@@ -57,28 +78,86 @@ class LaptopSpeaker:
         import soundfile as sf
 
         sound_path = Path(sound_path)
-        started = datetime.now(timezone.utc)
+        gain = self._map_volume(float(volume))
 
         data, sr = sf.read(str(sound_path), dtype="float32", always_2d=True)
-        audio = self._fit_to_duration(data, sr, duration_s) * np.float32(volume)
+        audio = self._fit_to_duration(data, sr, duration_s) * np.float32(gain)
+        played_s = len(audio) / sr if sr else 0.0
 
         self._stopped = False
-        self._sd.play(audio, sr, device=self.device, blocking=self.blocking)
+        self._before_play()
+        started = datetime.now(timezone.utc)
+        try:
+            self._sd.play(audio, sr, device=self.device, blocking=self.blocking)
+        except Exception as exc:
+            self._after_play()
+            raise HardwareError(
+                f"{type(self).__name__}: playback failed on device {self.device!r} ({exc})"
+            ) from exc
 
-        # Actual audible length: what we queued (>=0, capped by duration_s).
-        played_s = len(audio) / sr if sr else 0.0
-        ended = started + timedelta(seconds=played_s if self.blocking else duration_s)
+        if self.blocking:
+            # Stream has drained: the clock reading is the real end of emission.
+            ended = datetime.now(timezone.utc)
+            measured = True
+            self._after_play()
+        else:
+            # Nothing was observed; this is a prediction, and the amplifier is
+            # left enabled until wait()/stop() is called.
+            ended = started + timedelta(seconds=played_s or duration_s)
+            measured = False
+
         return PlaybackHandle(
             sound_path=sound_path,
             volume=float(volume),
             duration_s=float(duration_s),
             started_at=started,
             ended_at=ended,
+            requested_duration_s=float(duration_s),
+            measured=measured,
         )
 
     def stop(self) -> None:
         self._stopped = True
-        self._sd.stop()
+        try:
+            self._sd.stop()
+        finally:
+            self._after_play()
+
+    def is_playing(self) -> bool:
+        try:
+            stream = self._sd.get_stream()
+        except Exception:
+            # No stream has been opened yet, or it is already closed.
+            return False
+        return bool(stream is not None and stream.active)
+
+    def wait(self, timeout: Optional[float] = None) -> None:
+        """Block until playback finishes, then release the amplifier."""
+        try:
+            if timeout is None:
+                self._sd.wait()
+            else:
+                deadline = time.monotonic() + max(0.0, timeout)
+                while self.is_playing() and time.monotonic() < deadline:
+                    time.sleep(_WAIT_POLL_S)
+        finally:
+            if not self.is_playing():
+                self._after_play()
+
+    # -- hooks for hardware subclasses --------------------------------------
+    def _map_volume(self, volume: float) -> float:
+        """Map a 0..1 request to the digital gain actually applied.
+
+        The base driver is uncalibrated, so the mapping is the identity: the
+        ``PlaybackController`` has already clamped ``volume`` to the safety cap.
+        """
+        return volume
+
+    def _before_play(self) -> None:
+        """Called immediately before the stream starts (e.g. enable the amp)."""
+
+    def _after_play(self) -> None:
+        """Called once emission has stopped (e.g. mute the amp). Must be idempotent."""
 
     # -- helpers ------------------------------------------------------------
     @staticmethod
@@ -91,3 +170,19 @@ class LaptopSpeaker:
             return data[:target]
         reps = int(np.ceil(target / len(data)))
         return np.tile(data, (reps, 1))[:target]
+
+
+class LaptopSpeaker(SoundDeviceSpeaker):
+    """Play soundscapes through the host machine's output device (dev only).
+
+    Kept as a distinct name because ``speaker_backend="laptop"`` and
+    ``scripts/run_station_cycle.py --speaker laptop`` refer to it. Defaults to
+    non-blocking to preserve the original dev-preview behaviour.
+    """
+
+    def __init__(
+        self,
+        blocking: bool = False,
+        device: Optional[Union[int, str]] = None,
+    ) -> None:
+        super().__init__(blocking=blocking, device=device)

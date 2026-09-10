@@ -65,7 +65,15 @@ class Repository:
         mode: str = "scheduled",
         trigger_reason: str = "",
         env: Optional[dict[str, Any]] = None,
+        capture: Optional[dict[str, Any]] = None,
     ) -> int:
+        """Persist a recording.
+
+        ``capture`` carries the driver's :class:`~reef_ai.hardware.interfaces.CaptureMeta`
+        as db kwargs (gain, clipping, dropped frames, calibration constants).
+        Absent for drivers that cannot report it, leaving those columns NULL —
+        which reads as "unknown", not as "clean".
+        """
         with session_scope(self.factory) as s:
             rec = models.Recording(
                 deployment_id=deployment_id,
@@ -75,6 +83,7 @@ class Repository:
                 mode=mode,
                 trigger_reason=trigger_reason,
                 started_at=_utcnow(),
+                **(capture or {}),
             )
             s.add(rec)
             s.flush()

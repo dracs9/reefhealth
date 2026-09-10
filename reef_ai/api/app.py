@@ -71,14 +71,10 @@ def start_recording(req: CaptureRequest) -> dict[str, Any]:
         "duration_s": ref.duration_s,
         "sample_rate": ref.sample_rate,
         "env": ref.env,
+        # Capture provenance: clipping, dropped frames, and whether the levels
+        # mean anything in absolute terms. NULL for drivers that cannot report.
+        "capture": ref.capture.as_db_kwargs() if ref.capture is not None else None,
     }
-
-
-@app.post("/recordings/stop")
-def stop_recording() -> dict[str, Any]:
-    # Simulation captures are atomic; nothing to stop. Real continuous-mode
-    # drivers would close the rolling buffer here.
-    return {"stopped": True}
 
 
 @app.post("/recordings/upload")

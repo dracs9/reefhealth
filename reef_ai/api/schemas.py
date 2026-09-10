@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 class CaptureRequest(BaseModel):
     seconds: float = 60.0
-    mode: str = "scheduled"          # continuous | scheduled | event
+    mode: str = "scheduled"          # scheduled | event_triggered
     trigger_reason: str = ""
 
 

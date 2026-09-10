@@ -1,0 +1,100 @@
+# Raspberry Pi 5 reef station — real hardware profile.
+#
+#   python scripts/hardware_selftest.py --config configs/station_pi.yaml
+#   python scripts/run_station_cycle.py  --config configs/station_pi.yaml
+#
+# Only overrides go here; everything else comes from the dataclass defaults in
+# reef_ai/config.py. Unknown keys are rejected at load time, so a typo fails
+# fast instead of silently doing nothing.
+#
+# BOM (docs/Hardware.md): Pi 5 · USB hydrophone · MAX98357A I2S amp ·
+# waterproof speaker · DS18B20 temperature probe · microSD.
+
+deployment_id: pi-station-01
+site_name: CHANGE-ME            # real site name; ends up on every recording
+
+# The validated model, not the heuristic placeholder. Requires the checkpoints
+# under artifacts/checkpoints/ to be present on the board.
+assessor_backend: pipeline
+
+hardware:
+  # Written to deployments.hardware_profile. Anything other than "mock" means
+  # a missing device raises instead of silently degrading to a simulation.
+  profile: pi-v1
+
+  # Quiet gap between the end of playback and the post capture, so reverb and
+  # the amplifier power-down transient are not recorded as reef sound.
+  settle_s: 2.0
+
+  hydrophone:
+    backend: usb
+    # Run the selftest to list devices; prefer a name substring over an index,
+    # since USB indices move when devices are re-enumerated at boot.
+    device: USB
+    channels: 1
+    sample_rate: 32000          # capture natively at the model's rate
+    gain_db: 0.0                # digital trim; set analog gain on the preamp
+    capture_dir: null           # null -> artifacts/captures
+    subtype: PCM_24
+    clip_threshold: 0.999
+    silence_dbfs: -70.0
+
+    # --- CALIBRATION (currently UNSET) -----------------------------------
+    # While these are null, levels are device-relative dBFS, every recording is
+    # stored with calibrated=0, and spl_db_re_1upa stays NULL. Do NOT invent
+    # values to make the column populate. See docs/CALIBRATION.md.
+    sensitivity_db_re_1v_per_upa: null   # e.g. -180.0 from the hydrophone datasheet
+    system_gain_db: 0.0                  # analog preamp gain ahead of the ADC
+    full_scale_v: null                   # ADC full-scale in volts (peak)
+
+  speaker:
+    backend: i2s
+    # ALSA device for the MAX98357A. With dtoverlay=hifiberry-dac this is
+    # usually "snd_rpi_hifiberry_dac"; check the selftest output. Never leave
+    # this null on the Pi — the system default may be HDMI.
+    device: hifiberry
+    blocking: true              # required when amp_enable_pin is set
+    amp_enable_pin: 17          # BCM pin wired to the MAX98357A SD line
+    amp_enable_active_high: true
+    amp_warmup_s: 0.2
+
+    # --- CALIBRATION (currently UNSET) -----------------------------------
+    # Until calibration_spl_db_at_1m is measured, playback "volume" is a bare
+    # digital gain and playback.max_spl_db cannot be enforced acoustically.
+    calibration_spl_db_at_1m: null
+    calibration_gain: 1.0
+
+  sensors:
+    backend: pi
+    ds18b20_id: null            # null -> autodetect the first 28-* probe
+    w1_root: /sys/bus/w1/devices
+    # No pressure sensor, GPS or battery monitor on this build: depth_m,
+    # gps_lat/lon and battery_v are reported as NULL rather than invented.
+    depth_source: null
+    gps_source: null
+    battery_adc: null
+
+capture:
+  baseline_seconds: 60.0
+  post_seconds: 60.0
+  sample_rate: 32000
+
+playback:
+  max_volume: 0.8
+  default_volume: 0.5
+  max_duration_s: 900.0
+  default_duration_s: 300.0
+  # Acoustic cap. Only enforceable once speaker.calibration_spl_db_at_1m is
+  # measured; until then the controller falls back to the digital max_volume
+  # and records every session as calibrated=0.
+  max_spl_db: null
+
+thresholds:
+  # NOTE: these were tuned on Indonesian dataset audio, NOT on this hydrophone.
+  # boat_noise_max in particular depends on the device's frequency response and
+  # must be re-checked against real captures before it is trusted in the field.
+  health_score_max_for_playback: 60.0
+  boat_noise_max: 0.35
+  control_fraction: 0.25
+  cooldown_s: 1800.0
+  allowed_hours: []

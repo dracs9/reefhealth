@@ -32,16 +32,29 @@ def main() -> None:
                     help="'laptop' emits playback audibly through the local speakers")
     ap.add_argument("--speaker-blocking", action="store_true",
                     help="with --speaker laptop, wait for each playback to finish")
+    ap.add_argument("--config", type=Path, default=None,
+                    help="YAML config (e.g. configs/station_pi.yaml for real hardware)")
     args = ap.parse_args()
 
-    cfg = PlatformConfig(
-        assessor_backend=args.backend,
-        speaker_backend=args.speaker,
-        speaker_blocking=args.speaker_blocking,
-    )
+    if args.config is not None:
+        # The file owns the hardware block; only explicitly-passed CLI flags
+        # override it, so --speaker cannot silently mute a real rig.
+        overrides: dict = {"assessor_backend": args.backend}
+        if args.speaker != "mock":
+            overrides["speaker_backend"] = args.speaker
+        if args.speaker_blocking:
+            overrides["speaker_blocking"] = True
+        cfg = PlatformConfig.load(args.config).merge(overrides)
+    else:
+        cfg = PlatformConfig(
+            assessor_backend=args.backend,
+            speaker_backend=args.speaker,
+            speaker_blocking=args.speaker_blocking,
+        )
+
     station = build_station(cfg)
     print(f"Station '{cfg.deployment_id}' | backend={cfg.assessor_backend} | "
-          f"sounds={station.library.count()}\n")
+          f"hardware={cfg.hardware.profile} | sounds={station.library.count()}\n")
 
     for i in range(args.cycles):
         out = station.runner.run_cycle(now_hour=args.hour)

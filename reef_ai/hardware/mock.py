@@ -4,6 +4,10 @@ These let the entire platform run end-to-end on a dev machine with no physical
 hardware. Crucially, ``MockHydrophone`` serves *real* labeled reef recordings
 as "captures" — so the assessment stage sees genuine audio, and any before/after
 variation is honest file-to-file variation, NOT a fabricated biological effect.
+
+The mocks implement the same Protocols as the real drivers, including
+``last_capture`` / ``wait`` / ``is_playing``, and are held to the same
+conformance suite (``tests/reef_ai/test_hardware_contract.py``).
 """
 
 from __future__ import annotations
@@ -13,7 +17,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
-from reef_ai.hardware.interfaces import EnvReading, PlaybackHandle
+from reef_ai.hardware.calibration import amplitude_to_dbfs
+from reef_ai.hardware.interfaces import CaptureMeta, EnvReading, PlaybackHandle
 
 
 class MockHydrophone:
@@ -21,6 +26,10 @@ class MockHydrophone:
 
     Draws recordings in a seeded, shuffled, round-robin order so baseline and
     post captures differ (honest variation), never a manufactured "recovery".
+
+    It cannot honour ``seconds`` or ``sample_rate`` — it returns whole
+    pre-existing files — so ``last_capture()`` reports the file's real duration
+    and rate, and always ``calibrated=False``.
     """
 
     def __init__(
@@ -38,23 +47,55 @@ class MockHydrophone:
         rng = random.Random(seed)
         rng.shuffle(self._pool)
         self._cursor = 0
+        self._last: Optional[CaptureMeta] = None
 
     def capture(self, seconds: float, sample_rate: int = 32000) -> Path:
         path = self._pool[self._cursor % len(self._pool)]
         self._cursor += 1
+        self._last = self._describe(path, seconds)
         return path
+
+    def last_capture(self) -> Optional[CaptureMeta]:
+        return self._last
+
+    def _describe(self, path: Path, requested_seconds: float) -> CaptureMeta:
+        peak = rms = 0.0
+        try:
+            import numpy as np
+            import soundfile as sf
+
+            data, _sr = sf.read(str(path), dtype="float32", always_2d=True)
+            if data.size:
+                peak = float(np.max(np.abs(data)))
+                rms = float(np.sqrt(np.mean(np.square(data, dtype="float64"))))
+        except Exception:
+            # A mock must not invent levels it could not read.
+            pass
+        return CaptureMeta(
+            device=f"mock:{self.pool_dir.name}/{path.name}",
+            requested_seconds=float(requested_seconds),
+            peak_dbfs=amplitude_to_dbfs(peak),
+            rms_dbfs=amplitude_to_dbfs(rms),
+            calibrated=False,
+        )
 
 
 class MockSpeaker:
     """Logs playback and (optionally) plays locally via sounddevice.
 
-    Does NOT block for ``duration_s`` in simulation — it records the intended
-    window on the returned handle. Set ``audible=True`` to actually emit sound
-    on the dev machine (requires the optional ``sounddevice`` package).
+    Emits nothing by default, so there is nothing to wait for: ``wait()``
+    returns immediately and ``is_playing()`` is always False. ``ended_at`` is
+    the *predicted* window end (``measured=False``) — the simulation is honest
+    that no sound was made and no end time was observed.
     """
+
+    # Nothing reaches the water, so the experiment loop skips the wait and the
+    # settle delay after a simulated playback.
+    emits_sound = False
 
     def __init__(self, audible: bool = False) -> None:
         self.audible = audible
+        self.emits_sound = bool(audible)
         self.log: list[PlaybackHandle] = []
         self._stopped = False
 
@@ -69,6 +110,8 @@ class MockSpeaker:
             duration_s=duration_s,
             started_at=started,
             ended_at=ended,
+            requested_duration_s=duration_s,
+            measured=False,
         )
         self.log.append(handle)
         return handle
@@ -83,6 +126,13 @@ class MockSpeaker:
             except Exception:
                 pass
 
+    def is_playing(self) -> bool:
+        return False
+
+    def wait(self, timeout: Optional[float] = None) -> None:
+        """No-op: the mock emits nothing, so there is nothing to wait for."""
+        return None
+
     def _play_local(self, sound_path: Path, volume: float, duration_s: float) -> None:
         try:
             import soundfile as sf
@@ -95,7 +145,12 @@ class MockSpeaker:
 
 
 class MockSensorArray:
-    """Synthetic environmental sensors with mild seeded noise + battery drain."""
+    """Synthetic environmental sensors with mild seeded noise + battery drain.
+
+    SIMULATION ONLY. Every value here is invented; never run this driver under a
+    non-mock hardware profile (the registry refuses to build it), or the
+    ``environment`` table fills with plausible-looking fiction.
+    """
 
     def __init__(
         self,

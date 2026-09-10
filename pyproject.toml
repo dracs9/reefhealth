@@ -53,9 +53,10 @@ include = ["reefhealth*", "reef_ai*"]
 
 [tool.pytest.ini_options]
 # Slow tests load TensorFlow/SurfPerch; deselect by default, opt in with `-m slow`.
-addopts = "-m 'not slow'"
+addopts = "-m 'not slow and not hardware'"
 markers = [
     "slow: loads TensorFlow/SurfPerch checkpoints; run explicitly with -m slow",
+    "hardware: drives real devices (capture/emit sound/read sensors); run on the station with -m hardware",
 ]
 
 # ---------------------------------------------------------------------------

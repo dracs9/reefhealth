@@ -53,8 +53,24 @@ class Recording(Base):
     started_at: Mapped[datetime] = mapped_column(default=_utcnow)
     duration_s: Mapped[Optional[float]] = mapped_column(default=None)
     sample_rate: Mapped[Optional[int]] = mapped_column(default=None)
-    mode: Mapped[Optional[str]] = mapped_column(String, default=None)   # continuous|scheduled|event
+    mode: Mapped[Optional[str]] = mapped_column(String, default=None)   # scheduled|event_triggered
     trigger_reason: Mapped[Optional[str]] = mapped_column(String, default=None)
+
+    # --- capture provenance + calibration (see reef_ai.hardware.CaptureMeta) ---
+    # These travel WITH the recording, not with the config, so a capture stays
+    # interpretable after the hydrophone or preamp is changed. calibrated=0 means
+    # the levels below are device-relative dBFS and spl_db_re_1upa is NULL.
+    device: Mapped[Optional[str]] = mapped_column(String, default=None)
+    gain_db: Mapped[Optional[float]] = mapped_column(default=None)
+    peak_dbfs: Mapped[Optional[float]] = mapped_column(default=None)
+    rms_dbfs: Mapped[Optional[float]] = mapped_column(default=None)
+    clipped_fraction: Mapped[Optional[float]] = mapped_column(default=None)
+    dropped_frames: Mapped[Optional[int]] = mapped_column(default=None)
+    calibrated: Mapped[Optional[int]] = mapped_column(default=None)     # 1 = SPL is real
+    spl_db_re_1upa: Mapped[Optional[float]] = mapped_column(default=None)
+    sensitivity_db_re_1v_per_upa: Mapped[Optional[float]] = mapped_column(default=None)
+    system_gain_db: Mapped[Optional[float]] = mapped_column(default=None)
+    full_scale_v: Mapped[Optional[float]] = mapped_column(default=None)
 
     deployment: Mapped[Optional["Deployment"]] = relationship(back_populates="recordings")
     health_estimate: Mapped[Optional["HealthEstimate"]] = relationship(
@@ -132,6 +148,16 @@ class PlaybackSession(Base):
     interval_s: Mapped[Optional[float]] = mapped_column(default=None)
     freq_band: Mapped[Optional[str]] = mapped_column(String, default=None)
     decision_reason: Mapped[Optional[str]] = mapped_column(String, default=None)
+
+    # --- what was actually emitted -------------------------------------------
+    # measured=1 means ended_at was observed after the stream drained; 0 means it
+    # was predicted from duration_s by a non-blocking driver. calibrated=0 means
+    # `volume` is a digital gain with no known relation to sound pressure, so
+    # spl_db is NULL and the playback caps are NOT acoustic caps.
+    requested_duration_s: Mapped[Optional[float]] = mapped_column(default=None)
+    measured: Mapped[Optional[int]] = mapped_column(default=None)
+    calibrated: Mapped[Optional[int]] = mapped_column(default=None)
+    spl_db: Mapped[Optional[float]] = mapped_column(default=None)
 
     sound: Mapped[Optional["Sound"]] = relationship(back_populates="sessions")
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict, is_dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import yaml
 
@@ -22,6 +22,9 @@ DEFAULT_SOUND_LIBRARY_DIR: Path = ARTIFACTS_ROOT / "sound_library"
 DEFAULT_CAPTURE_POOL_DIR: Path = (
     REPO_ROOT / "datasets" / "tutorial_sample_data" / "sample_data"
 )
+
+# Where real hydrophone drivers write their captures.
+DEFAULT_CAPTURE_DIR: Path = ARTIFACTS_ROOT / "captures"
 
 
 def _default_db_url() -> str:
@@ -48,12 +51,20 @@ class DecisionThresholds:
 
 @dataclass
 class PlaybackCaps:
-    """Hard safety limits on playback. Louder/longer is NOT assumed better."""
+    """Hard safety limits on playback. Louder/longer is NOT assumed better.
+
+    ``max_volume`` is a *digital* gain cap. It only becomes an acoustic cap once
+    the projector is calibrated: set ``max_spl_db`` together with the speaker's
+    ``calibration_spl_db_at_1m`` and the controller converts the SPL limit into
+    a digital gain. Uncalibrated, the session is recorded ``calibrated=0`` so a
+    gain cap is never mistaken for a sound-pressure cap.
+    """
 
     max_volume: float = 0.8            # normalised 0..1; never exceed
     default_volume: float = 0.5
     max_duration_s: float = 900.0
     default_duration_s: float = 300.0
+    max_spl_db: Optional[float] = None  # dB re 1 uPa @ 1 m; None = uncalibrated
 
 
 @dataclass
@@ -61,6 +72,81 @@ class CaptureConfig:
     baseline_seconds: float = 60.0
     post_seconds: float = 60.0
     sample_rate: int = 32000
+
+
+@dataclass
+class HydrophoneConfig:
+    """Capture device selection + calibration constants.
+
+    The calibration fields default to ``None`` on purpose: without a measured
+    sensitivity we can only report dBFS, and reporting a fabricated dB re 1 uPa
+    would be worse than reporting nothing. See docs/CALIBRATION.md.
+    """
+
+    backend: str = "mock"                          # "mock" | "usb"
+    device: Optional[Union[int, str]] = None       # sounddevice index or name substring
+    channels: int = 1
+    sample_rate: int = 32000                       # native capture rate
+    gain_db: float = 0.0                           # digital trim applied at capture
+    capture_dir: Optional[Path] = None             # None -> DEFAULT_CAPTURE_DIR
+    subtype: str = "PCM_24"
+    clip_threshold: float = 0.999                  # |sample| at/above this counts as clipped
+    silence_dbfs: float = -70.0                    # peak below this flags a silent capture
+
+    # Calibration (dB re 1 uPa). All three required; any None -> uncalibrated.
+    sensitivity_db_re_1v_per_upa: Optional[float] = None
+    system_gain_db: float = 0.0                    # analog preamp gain ahead of the ADC
+    full_scale_v: Optional[float] = None           # ADC full-scale in volts (peak)
+
+
+@dataclass
+class SpeakerConfig:
+    """Output device selection, amplifier control and projector calibration."""
+
+    backend: str = "mock"                          # "mock" | "laptop" | "i2s"
+    device: Optional[Union[int, str]] = None       # explicit device; never the default on hardware
+    blocking: bool = True                          # field default: WAIT for playback to finish
+    amp_enable_pin: Optional[int] = None           # BCM pin driving the MAX98357A SD line
+    amp_enable_active_high: bool = True
+    amp_warmup_s: float = 0.2                      # settle time after enabling the amp
+
+    # Calibration: measured SPL at 1 m for a reference file at calibration_gain.
+    calibration_spl_db_at_1m: Optional[float] = None
+    calibration_gain: float = 1.0
+
+
+@dataclass
+class SensorConfig:
+    """Environmental sensors.
+
+    The current BOM (docs/Hardware.md) has only a DS18B20 temperature probe.
+    Depth/GPS/battery have no hardware, so the driver returns ``None`` for them
+    rather than a plausible-looking fake.
+    """
+
+    backend: str = "mock"                          # "mock" | "pi"
+    ds18b20_id: Optional[str] = None               # None -> autodetect first 28-* on 1-Wire
+    w1_root: str = "/sys/bus/w1/devices"
+    depth_source: Optional[str] = None             # no pressure sensor in the BOM
+    gps_source: Optional[str] = None               # no GPS in the BOM
+    battery_adc: Optional[str] = None              # no battery monitor in the BOM
+
+
+@dataclass
+class HardwareConfig:
+    """Per-device driver selection. ``profile`` is persisted to the DB.
+
+    ``profile`` is a free-form label (e.g. "mock", "pi-v1") written to
+    ``deployments.hardware_profile`` so field data is never mislabelled as
+    simulation. Any profile other than "mock" disables silent driver fallback:
+    a missing device raises instead of quietly becoming a mock.
+    """
+
+    profile: str = "mock"
+    settle_s: float = 2.0                          # gap between playback end and post capture
+    hydrophone: HydrophoneConfig = field(default_factory=HydrophoneConfig)
+    speaker: SpeakerConfig = field(default_factory=SpeakerConfig)
+    sensors: SensorConfig = field(default_factory=SensorConfig)
 
 
 @dataclass
@@ -76,19 +162,21 @@ class PlatformConfig:
     assessor_backend: str = "heuristic"
     health_estimator_name: str = "logistic_regression"
 
-    # Speaker backend: "mock" (log only, silent) or "laptop" (audible playback
-    # through the host's default output device via sounddevice).
+    # DEPRECATED: use hardware.speaker.backend / hardware.speaker.blocking.
+    # Kept so existing YAML and CLI flags keep working; the driver registry
+    # mirrors them forward when the hardware block is left at its default.
     speaker_backend: str = "mock"
-    speaker_blocking: bool = False   # if laptop: wait for playback to finish
+    speaker_blocking: bool = False
 
     seed: int = 1337
     thresholds: DecisionThresholds = field(default_factory=DecisionThresholds)
     playback: PlaybackCaps = field(default_factory=PlaybackCaps)
     capture: CaptureConfig = field(default_factory=CaptureConfig)
+    hardware: HardwareConfig = field(default_factory=HardwareConfig)
 
     # -- construction / serialisation --------------------------------------
     @classmethod
-    def load(cls, path: Optional[str | Path] = None) -> "PlatformConfig":
+    def load(cls, path: Optional[Union[str, Path]] = None) -> "PlatformConfig":
         """Build a config, overlaying a YAML file if given."""
         cfg = cls()
         if path is None:
@@ -106,13 +194,36 @@ class PlatformConfig:
     def to_dict(self) -> dict[str, Any]:
         return _as_plain(self)
 
-    def to_yaml(self, path: str | Path) -> None:
+    def to_yaml(self, path: Union[str, Path]) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             yaml.safe_dump(self.to_dict(), fh, sort_keys=False)
 
 
 # --- helpers (small, local; mirror reefhealth.config semantics) -----------
+
+# Nested dataclass fields, keyed by BOTH the class and its name. Under
+# ``from __future__ import annotations`` a field's ``.type`` is the *string*
+# "DecisionThresholds", not the class, so the name lookup is what actually
+# fires. Keying on the class too keeps this correct if annotations stop being
+# stringified. Without this, nested YAML overrides silently produce raw dicts.
+_NESTED_TYPES: dict[Any, type] = {}
+for _nested in (
+    DecisionThresholds,
+    PlaybackCaps,
+    CaptureConfig,
+    HydrophoneConfig,
+    SpeakerConfig,
+    SensorConfig,
+    HardwareConfig,
+):
+    _NESTED_TYPES[_nested] = _nested
+    _NESTED_TYPES[_nested.__name__] = _nested
+
+# Fields rehydrated to Path (or None) rather than left as str.
+_PATH_FIELDS = frozenset({"sound_library_dir", "capture_pool_dir", "capture_dir"})
+
+
 def _as_plain(obj: Any) -> Any:
     if is_dataclass(obj) and not isinstance(obj, type):
         return {k: _as_plain(v) for k, v in asdict(obj).items()}
@@ -137,11 +248,11 @@ def _from_plain(cls: type, data: dict) -> Any:
     kwargs: dict[str, Any] = {}
     field_types = {f.name: f.type for f in cls.__dataclass_fields__.values()}  # type: ignore[attr-defined]
     for name, value in data.items():
-        ftype = field_types.get(name)
-        if name in ("sound_library_dir", "capture_pool_dir"):
-            kwargs[name] = Path(value)
-        elif isinstance(value, dict) and ftype in (DecisionThresholds, PlaybackCaps, CaptureConfig):
-            kwargs[name] = _from_plain(ftype, value)
+        nested = _NESTED_TYPES.get(field_types.get(name))
+        if name in _PATH_FIELDS:
+            kwargs[name] = Path(value) if value is not None else None
+        elif isinstance(value, dict) and nested is not None:
+            kwargs[name] = _from_plain(nested, value)
         elif name == "allowed_hours" and isinstance(value, list):
             kwargs[name] = tuple(value)
         else:
