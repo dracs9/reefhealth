@@ -102,7 +102,7 @@ def band_spl_dbfs(
     if lo >= hi:
         return -96.0
 
-    b, a = scipy_signal.butter(filter_order, [lo, hi], btype="bandpass")
+    b, a = scipy_signal.butter(filter_order, [lo, hi], btype="bandpass")  # pyright: ignore[reportAssignmentType, reportGeneralTypeIssues]
     try:
         filtered = scipy_signal.filtfilt(b, a, waveform.astype(np.float64))
     except Exception:

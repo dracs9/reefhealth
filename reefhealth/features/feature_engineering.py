@@ -103,7 +103,7 @@ def build_feature_df(df: pd.DataFrame, feature_set: str = "full") -> pd.DataFram
         raise ValueError(f"Unknown feature_set: {feature_set!r}. "
                          f"Choose from: base, ratio, log, full, ratio_only")
 
-    return df[[c for c in cols if c in df.columns]]
+    return df[[c for c in cols if c in df.columns]]  # pyright: ignore[reportReturnType]
 
 
 def feature_matrix_engineered(
@@ -115,7 +115,7 @@ def feature_matrix_engineered(
     Drop-in replacement for ``reefhealth.datasets.lamont2021.feature_matrix``
     that adds engineered features on top.
     """
-    from reefhealth.datasets.lamont2021 import acoustic_feature_table, HABITAT_ORDER
+    from reefhealth.datasets.lamont2021 import acoustic_feature_table
     from reefhealth.paths import LAMONT_XLSX
 
     path = lamont_path or LAMONT_XLSX
@@ -128,7 +128,7 @@ def feature_matrix_engineered(
     y = df["habitat_code"].values.astype(np.int32)
     groups = df["Site"].values
 
-    return X, y, groups, feature_names
+    return X, y, groups, feature_names  # pyright: ignore[reportReturnType]
 
 
 def inference_feature_dict(

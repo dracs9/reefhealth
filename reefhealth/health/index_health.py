@@ -38,7 +38,7 @@ from __future__ import annotations
 import pickle
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 import pandas as pd
@@ -51,8 +51,6 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 from reefhealth.datasets.lamont2021 import (
-    ACOUSTIC_INDEX_COLS,
-    FISH_SOUND_TYPES,
     HABITAT_ORDER,
 )
 from reefhealth.evaluation.grouped_cv import LOSOResult, run_loso_cv
@@ -113,7 +111,9 @@ def _make_svm() -> Pipeline:
         ("clf", CalibratedClassifierCV(
             SVC(kernel="rbf", C=1.0, gamma="scale",
                 class_weight="balanced", random_state=1337),
-            method="isotonic", cv=2, ensemble=False,
+            method="isotonic", cv=2,
+            # sklearn stubs mistype `ensemble` as str; False is valid.
+            ensemble=False,  # pyright: ignore[reportArgumentType]
         )),
     ])
 
@@ -186,7 +186,7 @@ def _make_mlp() -> Pipeline:
     ])
 
 
-ESTIMATORS: dict[str, callable] = {
+ESTIMATORS: dict[str, Callable[[], Pipeline]] = {
     "random_forest":      _make_rf,
     "gradient_boosting":  _make_gb,
     "svm_rbf":            _make_svm,
@@ -263,13 +263,13 @@ class ReefHealthEstimator:
     # ------------------------------------------------------------------ #
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Predict habitat class (int codes 0/1/2) for feature matrix X."""
-        self._require_fitted()
-        return self._pipeline.predict(X)
+        pipeline = self._require_fitted()
+        return pipeline.predict(X)
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Calibrated class probabilities — shape (N, 3)."""
-        self._require_fitted()
-        return self._pipeline.predict_proba(X)
+        pipeline = self._require_fitted()
+        return pipeline.predict_proba(X)
 
     def predict_health_score(self, X: np.ndarray) -> np.ndarray:
         """Reef Health Score 0–100 per sample — shape (N,)."""
@@ -304,12 +304,14 @@ class ReefHealthEstimator:
             raise TypeError(f"Expected ReefHealthEstimator, got {type(obj)}")
         return obj
 
-    def _require_fitted(self) -> None:
+    def _require_fitted(self) -> Pipeline:
+        """Return the fitted pipeline, or explain why there is not one."""
         if self._pipeline is None:
             raise RuntimeError(
                 "Model not fitted. Call fit_with_loso_cv() first, "
                 "or load a saved estimator."
             )
+        return self._pipeline
 
 
 # ---------------------------------------------------------------------------

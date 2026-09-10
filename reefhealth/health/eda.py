@@ -16,14 +16,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import matplotlib.gridspec as gridspec
 import numpy as np
 import pandas as pd
 from scipy import stats
 
 from reefhealth.datasets.lamont2021 import (
     acoustic_feature_table,
-    feature_matrix,
     load,
     ACOUSTIC_INDEX_COLS,
     FISH_SOUND_TYPES,
@@ -89,10 +87,10 @@ def spearman_vs_coral_cover(df_acoustic: pd.DataFrame,
     df_b["total_coral"] = df_b[coral_cols].sum(axis=1)
     # Normalise site names — the workbook has a typo "Salisih" vs "Salisi"
     df_b["Site"] = df_b["Site"].str.strip().replace({"Salisih": "Salisi"})
-    coral_agg = df_b.groupby(["Site", "Habitat type"])["total_coral"].mean().reset_index()
+    coral_agg = df_b.groupby(["Site", "Habitat type"])["total_coral"].mean().reset_index()  # pyright: ignore[reportAttributeAccessIssue]
 
     # Aggregate acoustic indices to (Site, Habitat) means
-    acoustic_agg = df_acoustic.groupby(["Site", "Habitat type"])[list(ACOUSTIC_INDEX_COLS)].mean().reset_index()
+    acoustic_agg = df_acoustic.groupby(["Site", "Habitat type"])[list(ACOUSTIC_INDEX_COLS)].mean().reset_index()  # pyright: ignore[reportAttributeAccessIssue]
 
     merged = acoustic_agg.merge(coral_agg, on=["Site", "Habitat type"], how="inner")
 
@@ -154,7 +152,7 @@ def plot_fish_call_heatmap(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     pres = df.groupby("Habitat type")[list(FISH_SOUND_TYPES)].mean()
-    pres = pres.loc[list(HABITAT_ORDER)]   # enforce ordinal row order (list, not tuple)
+    pres = pres.loc[list(HABITAT_ORDER)]   # enforce ordinal row order (list, not tuple)  # pyright: ignore[reportAttributeAccessIssue]
 
     fig, ax = plt.subplots(figsize=(11, 3.5))
     im = ax.imshow(pres.values, aspect="auto", cmap="YlOrRd", vmin=0, vmax=0.6)
@@ -190,7 +188,7 @@ def plot_phonic_richness_by_site(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> P
 
     for ax, site in zip(axes, sites):
         site_df = df[df["Site"] == site]
-        habitats_present = [h for h in HABITAT_ORDER if h in site_df["Habitat type"].values]
+        habitats_present = [h for h in HABITAT_ORDER if h in site_df["Habitat type"].values]  # pyright: ignore[reportAttributeAccessIssue]
         for j, hab in enumerate(habitats_present):
             vals = site_df.loc[site_df["Habitat type"] == hab, "Phonic richness"].values
             jitter = np.random.default_rng(0).uniform(-0.1, 0.1, size=len(vals))
@@ -229,15 +227,15 @@ def plot_coral_cover_vs_aci(df_acoustic: pd.DataFrame,
     df_b = df_benthic.copy()
     df_b["total_coral"] = df_b[coral_cols].sum(axis=1)
     df_b["Site"] = df_b["Site"].str.strip().replace({"Salisih": "Salisi"})
-    coral_agg = df_b.groupby(["Site", "Habitat type"])["total_coral"].mean().reset_index()
+    coral_agg = df_b.groupby(["Site", "Habitat type"])["total_coral"].mean().reset_index()  # pyright: ignore[reportAttributeAccessIssue]
 
-    agg = df_acoustic.groupby(["Site", "Habitat type"])[["ACI_HF", "ACI_LF", "Phonic richness"]].mean().reset_index()
+    agg = df_acoustic.groupby(["Site", "Habitat type"])[["ACI_HF", "ACI_LF", "Phonic richness"]].mean().reset_index()  # pyright: ignore[reportAttributeAccessIssue]
     merged = agg.merge(coral_agg, on=["Site", "Habitat type"], how="inner")
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
     for ax, feat in zip(axes, ["ACI_HF", "Phonic richness"]):
         for _, row in merged.iterrows():
-            color = HABITAT_COLORS.get(row["Habitat type"], "gray")
+            color = HABITAT_COLORS.get(row["Habitat type"], "gray")  # pyright: ignore[reportArgumentType, reportCallIssue]
             ax.scatter(row["total_coral"], row[feat], color=color, s=120,
                        edgecolors="black", linewidths=0.6, zorder=3)
             ax.annotate(f"{row['Site'][:3]}-{row['Habitat type'][:3]}",
@@ -283,10 +281,10 @@ def run_full_eda(save_figures: bool = True) -> dict:
     print(pairwise_mannwhitney(df, "Phonic richness").round(3).to_string())
 
     if save_figures:
-        p1 = plot_index_distributions(df)
-        p2 = plot_fish_call_heatmap(df)
-        p3 = plot_phonic_richness_by_site(df)
-        p4 = plot_coral_cover_vs_aci(df, data.benthic_cover)
+        plot_index_distributions(df)
+        plot_fish_call_heatmap(df)
+        plot_phonic_richness_by_site(df)
+        plot_coral_cover_vs_aci(df, data.benthic_cover)
         print(f"\nFigures saved to {FIG_DIR}")
 
     return {"kruskal_wallis": kw, "spearman_coral": spear, "acoustic_df": df}

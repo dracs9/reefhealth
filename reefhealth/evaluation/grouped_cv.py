@@ -71,7 +71,7 @@ class LOSOResult:
 
     @property
     def macro_f1(self) -> float:
-        return f1_score(self.y_true_all, self.y_pred_all, average="macro", zero_division=0)
+        return f1_score(self.y_true_all, self.y_pred_all, average="macro", zero_division=0)  # pyright: ignore[reportArgumentType]
 
     @property
     def confusion_matrix(self) -> np.ndarray:
@@ -96,8 +96,8 @@ class LOSOResult:
         return pd.DataFrame(rows)
 
     def classification_report(self) -> str:
-        return classification_report(
-            self.y_true_all, self.y_pred_all, target_names=self.class_names, zero_division=0
+        return classification_report(  # pyright: ignore[reportReturnType]
+            self.y_true_all, self.y_pred_all, target_names=self.class_names, zero_division=0  # pyright: ignore[reportArgumentType]
         )
 
     def print_summary(self) -> None:
@@ -156,7 +156,7 @@ def run_loso_cv(
                 classes_in_train=sorted(set(y_tr.tolist())),
                 classes_in_test=sorted(set(y_te.tolist())),
                 balanced_accuracy=balanced_accuracy_score(y_te, y_pred),
-                macro_f1=f1_score(y_te, y_pred, average="macro", zero_division=0),
+                macro_f1=f1_score(y_te, y_pred, average="macro", zero_division=0),  # pyright: ignore[reportArgumentType]
             )
         )
 

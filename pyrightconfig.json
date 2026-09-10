@@ -1,0 +1,22 @@
+{
+  // Pins what Pylance checks so the editor and the command line agree.
+  // Reproduce locally with:  npx --yes pyright@latest
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.13",
+  "typeCheckingMode": "standard",
+
+  "include": ["reef_ai", "reefhealth", "scripts", "tests"],
+  "exclude": [
+    "**/__pycache__",
+    ".venv",
+    "datasets",
+    "artifacts",
+    "surfperch-tensorflow2-1-v1",
+    "reefhealth.egg-info"
+  ],
+
+  // TensorFlow, librosa, soundfile, sounddevice and tensorflow_hub ship no
+  // type stubs. That is a packaging fact about them, not a defect here.
+  "reportMissingModuleSource": "none"
+}

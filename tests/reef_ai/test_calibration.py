@@ -90,6 +90,7 @@ def test_spl_cap_to_gain_is_none_without_constants(max_spl, reference):
 
 def test_gain_to_spl_roundtrips_with_the_cap():
     gain = spl_cap_to_gain(164.0, 170.0, 1.0)
+    assert gain is not None
     assert gain_to_spl(gain, 170.0, 1.0) == pytest.approx(164.0, abs=0.05)
 
 

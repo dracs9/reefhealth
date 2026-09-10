@@ -19,11 +19,11 @@ so this harness answers two questions:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score, precision_recall_curve
+from sklearn.metrics import precision_recall_curve
 
 from reefhealth.datasets.reefset import AMBIENT_LABEL
 from reefhealth.features.surfperch_features import (
@@ -73,14 +73,14 @@ def run_surfperch(
     n = len(manifest)
     for i, (_, row) in enumerate(manifest.iterrows()):
         try:
-            wf = load_clip(row["path"])
+            wf = load_clip(row["path"])  # pyright: ignore[reportArgumentType]
         except Exception as exc:
             if verbose:
                 log.warning("skip %s: %s", row["path"], exc)
             continue
         waveforms.append(wf)
-        true_class.append(row["sound_class"])
-        regions.append(row.get("region", ""))
+        true_class.append(row["sound_class"])  # pyright: ignore[reportArgumentType]
+        regions.append(row.get("region", ""))  # pyright: ignore[reportArgumentType]
         paths.append(str(row["path"]))
         if verbose and (i + 1) % 500 == 0:
             log.info("loaded %d/%d clips", i + 1, n)

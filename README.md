@@ -200,7 +200,27 @@ CLAUDE.md              guidance + non-negotiable scientific rules — read this 
 
 # Include the slow tests that load SurfPerch
 .\.venv\Scripts\python.exe -m pytest tests -q -m slow
+
+# Hardware-driver conformance suite — run ON the station, with devices attached
+python -m pytest tests/reef_ai -q -m hardware
 ```
+
+## Lint and type checking
+
+Both are expected to report zero. Pylance settings live in `pyrightconfig.json`,
+so the editor and the command line agree.
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+npx --yes pyright@latest          # same engine Pylance runs in VS Code
+```
+
+Scattered `# pyright: ignore[...]` comments mark places where a third-party stub
+is wrong rather than the code — chiefly pandas (`iterrows`/`groupby` scalars
+typed as a union of every possible dtype), scikit-learn (`zero_division=0`
+mistyped as `str`), and `gpiozero`, which is Pi-only and absent on a dev
+machine by design. Prefer a narrow per-line ignore with a reason over widening
+the config, so the rule keeps working everywhere else in the file.
 
 ---
 

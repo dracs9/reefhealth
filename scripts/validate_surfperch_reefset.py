@@ -32,11 +32,10 @@ import pandas as pd
 
 from reefhealth.datasets.reefset import index_clips, balanced_sample
 from reefhealth.evaluation.reefset_validation import (
-    run_surfperch, topk_accuracy, per_class_topk,
+    run_surfperch, per_class_topk,
     calibrate_group_thresholds, summarize, _group_proba,
     _group_member_labels,
 )
-from reefhealth.features.surfperch_features import LAMONT_COLUMN_TO_SURFPERCH
 from reefhealth.paths import ARTIFACTS_ROOT, FIGURES_DIR, ensure_output_dirs
 from reefhealth.utils import get_logger, seed_everything
 

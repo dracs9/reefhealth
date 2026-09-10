@@ -45,7 +45,7 @@ import pandas as pd
 import seaborn as sns
 
 from reefhealth.training.experiment import Experiment, FEATURE_SETS
-from reefhealth.health.index_health import ESTIMATORS, CLASS_NAMES
+from reefhealth.health.index_health import ESTIMATORS
 from reefhealth.paths import FIGURES_DIR, ensure_output_dirs
 from reefhealth.utils import get_logger, seed_everything
 
@@ -150,7 +150,7 @@ def plot_per_fold_breakdown(df_model: pd.DataFrame) -> None:
 
     rows = []
     for _, r in df_model.iterrows():
-        folds = r.get("per_fold_ba", [])
+        folds = r.get("per_fold_ba", []) or []
         if isinstance(folds, str):
             import ast
             folds = ast.literal_eval(folds)

@@ -76,7 +76,6 @@ def plot_health_by_site(df: pd.DataFrame) -> None:
     ax = axes[1]
     class_colors = {"Degraded": "#d62728", "Restored": "#ff7f0e", "Healthy": "#2ca02c"}
     bottom = np.zeros(len(site_order))
-    site_idx = {s: i for i, s in enumerate(site_order)}
     counts = df.groupby(["site", "predicted_class"]).size().unstack(fill_value=0)
     totals = counts.sum(axis=1)
     fracs = counts.div(totals, axis=0)
@@ -189,17 +188,18 @@ def main() -> None:
     df = pipe.run_manifest(manifest, verbose=True)
 
     if df.empty:
-        log.error("No results produced."); return
+        log.error("No results produced.")
+        return
 
     # ---- Summary --------------------------------------------------------
     print(f"\n{'='*60}")
     print("INFERENCE SUMMARY")
     print(f"{'='*60}")
     print(df.groupby("site")[["health_score"]].agg(["mean", "std", "min", "max"]).round(1).to_string())
-    print(f"\nPredicted class distribution:")
+    print("\nPredicted class distribution:")
     print(df.groupby(["site", "predicted_class"]).size().to_string())
-    print(f"\nKey features by site:")
-    print(df.groupby("site")[["ACI_HF", "ACI_LF", "Phonic richness"]].mean().round(2).to_string())
+    print("\nKey features by site:")
+    print(df.groupby("site")[["ACI_HF", "ACI_LF", "Phonic richness"]].mean().round(2).to_string())  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
 
     # ---- Save -----------------------------------------------------------
     out_csv = Path(args.out_csv)

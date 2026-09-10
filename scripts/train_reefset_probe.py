@@ -77,7 +77,7 @@ def extract_embeddings(per_class: int, ambient_n: int, batch_size: int):
     wfs, labels = [], []
     for i, (_, row) in enumerate(sample.iterrows()):
         try:
-            wfs.append(load_clip(row["path"]))
+            wfs.append(load_clip(row["path"]))  # pyright: ignore[reportArgumentType]
             labels.append(row["sound_class"])
         except Exception as exc:
             log.warning("skip %s: %s", row["path"], exc)
@@ -98,34 +98,38 @@ def plot_confusion(yte, pred, classes) -> None:
     fig, ax = plt.subplots(figsize=(13, 11))
     sns.heatmap(cm, xticklabels=classes, yticklabels=classes, cmap="viridis",
                 vmin=0, vmax=1, square=True, cbar_kws={"shrink": 0.6}, ax=ax)
-    ax.set_xlabel("Predicted"); ax.set_ylabel("True")
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("True")
     ax.set_title("ReefSet embedding probe — row-normalised confusion matrix", fontsize=11)
     ax.tick_params(labelsize=6)
     fig.tight_layout()
     path = FIG_DIR / "confusion_matrix.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight"); plt.close(fig)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
     log.info("Saved → %s", path)
 
 
 def plot_per_class(yte, pred, classes) -> None:
     FIG_DIR.mkdir(parents=True, exist_ok=True)
     rep = classification_report(yte, pred, labels=classes, output_dict=True,
-                                zero_division=0)
-    rows = [{"class": c, "recall": rep[c]["recall"], "support": rep[c]["support"]}
+                                zero_division=0)  # pyright: ignore[reportArgumentType]
+    rows = [{"class": c, "recall": rep[c]["recall"], "support": rep[c]["support"]}  # pyright: ignore[reportArgumentType]
             for c in classes if c in rep]
     df = pd.DataFrame(rows).sort_values("recall")
     fig, ax = plt.subplots(figsize=(9, max(6, 0.28 * len(df))))
     colors = ["#d62728" if v < 0.5 else "#ff7f0e" if v < 0.8 else "#2ca02c"
               for v in df["recall"]]
     ax.barh(df["class"], df["recall"], color=colors)
-    ax.set_xlim(0, 1); ax.set_xlabel("Recall (held-out)")
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("Recall (held-out)")
     ax.set_title("ReefSet probe per-class recall\n(green ≥0.8, orange 0.5–0.8, red <0.5)",
                  fontsize=10)
     for i, (v, s) in enumerate(zip(df["recall"], df["support"])):
         ax.text(v + 0.01, i, f"{v:.2f} (n={int(s)})", va="center", fontsize=7)
     fig.tight_layout()
     path = FIG_DIR / "per_class_recall.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight"); plt.close(fig)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
     log.info("Saved → %s", path)
 
 

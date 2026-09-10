@@ -40,7 +40,7 @@ from reefhealth.health.index_health import (
 from reefhealth.models.backbones.surfperch import SurfPerchBackbone
 from reefhealth.models.reefset_probe import ReefSetProbe, DEFAULT_PROBE_PATH
 from reefhealth.paths import CHECKPOINTS_DIR
-from reefhealth.preprocessing.audio import load_segments, AudioFile
+from reefhealth.preprocessing.audio import load_segments
 
 # Suppress TF noise by default in inference mode
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
@@ -384,14 +384,14 @@ class ReefHealthPipeline:
 
         for i, (_, row) in enumerate(rows_df.iterrows()):
             try:
-                res = self.run(wav_path=row["path"], site=row.get("site", "unknown"))
+                res = self.run(wav_path=row["path"], site=row.get("site", "unknown"))  # pyright: ignore[reportArgumentType]
             except Exception as exc:
                 if verbose:
-                    print(f"  SKIP [{i+1}/{n}] {Path(row['path']).name}: {exc}")
+                    print(f"  SKIP [{i+1}/{n}] {Path(row['path']).name}: {exc}")  # pyright: ignore[reportArgumentType]
                 continue
 
             if verbose:
-                print(f"  [{i+1}/{n}] {Path(row['path']).name} | "
+                print(f"  [{i+1}/{n}] {Path(row['path']).name} | "  # pyright: ignore[reportArgumentType]
                       f"score={res.health_score:.1f} | {res.predicted_class}")
 
             top = res.top_sounds(1)

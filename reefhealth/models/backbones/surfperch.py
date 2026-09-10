@@ -60,7 +60,7 @@ def reef_label_names() -> list[str]:
     global _REEF_LABEL_CACHE
     if _REEF_LABEL_CACHE is None:
         raw = [ln.strip() for ln in SURFPERCH_REEF_LABELS.read_text().splitlines() if ln.strip()]
-        _REEF_LABEL_CACHE = [l for l in raw if l != "all_reefs"]
+        _REEF_LABEL_CACHE = [label for label in raw if label != "all_reefs"]
     return _REEF_LABEL_CACHE
 
 
@@ -92,9 +92,10 @@ class SurfPerchBackbone:
     # ------------------------------------------------------------------ #
     # Lazy model loading
     # ------------------------------------------------------------------ #
-    def _ensure_loaded(self) -> None:
-        if self._model is not None:
-            return
+    def _ensure_loaded(self):
+        """Load the SavedModel once and return its bound serving signature."""
+        if self._infer is not None:
+            return self._infer
         try:
             import tensorflow as tf  # noqa: PLC0415
         except ImportError as e:
@@ -116,6 +117,7 @@ class SurfPerchBackbone:
         self._infer = sig
         log.info("SurfPerch loaded. Embedding dim=%d, reef classes=%d",
                  SURFPERCH_EMBEDDING_DIM, SURFPERCH_REEF_CLASSES)
+        return sig
 
     # ------------------------------------------------------------------ #
     # Public API
@@ -165,10 +167,10 @@ class SurfPerchBackbone:
             raise ValueError(
                 f"Expected shape (B, {SURFPERCH_SEGMENT_SAMPLES}), got {batch.shape}."
             )
-        self._ensure_loaded()
+        infer = self._ensure_loaded()
         import tensorflow as tf  # noqa: PLC0415
 
-        result = self._infer(**{self._input_key: tf.constant(batch.astype(np.float32))})
+        result = infer(**{self._input_key: tf.constant(batch.astype(np.float32))})
         embeddings = result["embedding"].numpy()        # (B, 1280)
         reef_logits = result["reef_label"].numpy()     # (B, 38)
         return embeddings, reef_logits

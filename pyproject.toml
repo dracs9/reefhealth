@@ -84,3 +84,8 @@ explicit = true
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.ruff.lint.per-file-ignores]
+# Analysis scripts bootstrap sys.path before importing reefhealth, so their
+# imports intentionally follow code. Reordering them breaks the scripts.
+"scripts/*" = ["E402"]

@@ -211,7 +211,7 @@ def test_playback_session_records_whether_end_time_was_measured(tmp_path):
     assert session["requested_duration_s"] == session["duration_s"]
 
 
-def test_cycle_failure_stops_the_speaker(tmp_path):
+def test_cycle_failure_stops_the_speaker(tmp_path, monkeypatch):
     """A crash after playback must not leave the projector driving."""
     speaker = _NonBlockingProjector(emit_s=0.05)
     st = build_station(_playback_cfg(tmp_path, settle_s=0.0), speaker=speaker)
@@ -227,7 +227,7 @@ def test_cycle_failure_stops_the_speaker(tmp_path):
             raise RuntimeError("disk full")
         return real_assess(path)
 
-    st.runner.assessor.assess = _boom_after_playback
+    monkeypatch.setattr(st.runner.assessor, "assess", _boom_after_playback)
 
     with pytest.raises(RuntimeError):
         st.runner.run_cycle(now_hour=12)
@@ -239,6 +239,7 @@ def test_capture_provenance_is_persisted(tmp_path):
     out = st.runner.run_cycle(now_hour=12)
 
     rec = st.repo.get_recording(out["baseline_recording_id"])
+    assert rec is not None
     assert rec["device"], "the driver that produced the audio must be recorded"
     # The mock is uncalibrated, so no sound-pressure level may be claimed.
     assert rec["calibrated"] == 0

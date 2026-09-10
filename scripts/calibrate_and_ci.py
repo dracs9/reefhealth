@@ -22,6 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from typing import Callable
+
 import numpy as np
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
@@ -52,7 +54,8 @@ def tune_threshold_on_train(X, y, n_splits=5) -> float:
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=1337)
     oof = np.zeros(len(y))
     for tr, va in skf.split(X, y):
-        m = make_model(); m.fit(X[tr], y[tr])
+        m = make_model()
+        m.fit(X[tr], y[tr])
         oof[va] = m.predict_proba(X[va])[:, 1]
     best_t, best_ba = 0.5, 0.0
     for t in np.linspace(0.2, 0.8, 61):
@@ -67,19 +70,32 @@ def bootstrap_ci(y_true, y_score, thr, groups=None, n_boot=2000):
 
     If groups is given, resample whole groups (reef-plots); else resample rows.
     """
-    y_true = np.asarray(y_true); y_score = np.asarray(y_score)
+    y_true = np.asarray(y_true)
+    y_score = np.asarray(y_score)
     aucs, bas = [], []
-    if groups is not None:
+    n = len(y_true)
+
+    # Pick the resampling scheme once, so the group bookkeeping only exists on
+    # the branch that uses it (identical draw order to sampling inside the loop).
+    draw_idx: Callable[[], np.ndarray]
+    if groups is None:
+        def draw_rows():
+            return RNG.integers(0, n, size=n)
+
+        draw_idx = draw_rows
+    else:
         groups = np.asarray(groups)
         uniq = np.unique(groups)
         idx_by_g = {g: np.where(groups == g)[0] for g in uniq}
-    n = len(y_true)
-    for _ in range(n_boot):
-        if groups is not None:
+
+        def draw_groups():
             picked = RNG.choice(uniq, size=len(uniq), replace=True)
-            idx = np.concatenate([idx_by_g[g] for g in picked])
-        else:
-            idx = RNG.integers(0, n, size=n)
+            return np.concatenate([idx_by_g[g] for g in picked])
+
+        draw_idx = draw_groups
+
+    for _ in range(n_boot):
+        idx = draw_idx()
         yt, ys = y_true[idx], y_score[idx]
         if len(np.unique(yt)) < 2:
             continue
@@ -101,7 +117,8 @@ def main():
     Xte, yte, reef_te = d.X[te], d.y[te], d.reef[te]
 
     # --- fit + honest threshold ---
-    model = make_model(); model.fit(Xtr, ytr)
+    model = make_model()
+    model.fit(Xtr, ytr)
     proba = model.predict_proba(Xte)[:, 1]
     thr_tuned = tune_threshold_on_train(Xtr, ytr)
     log.info("threshold tuned on Bontosua (no test peeking): %.3f", thr_tuned)
@@ -131,6 +148,7 @@ def main():
 
     print("SEGMENT-LEVEL (n=%d), bootstrap over segments:" % len(yte))
     print(f"  AUC          : {fmt(ci_seg['auc'])}   ← threshold-independent, primary")
+    print(f"    point estimate : {auc_point:.3f}   (direct, no bootstrap)")
     print(f"  Balanced acc : {fmt(ci_seg['bal_acc'])}   (thr={thr_tuned:.2f})")
     print(f"    default 0.5 thr: {ba_default:.3f}   tuned thr: {ba_tuned:.3f}")
 

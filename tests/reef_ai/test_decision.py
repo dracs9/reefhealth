@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from typing import Any
 
 from reef_ai.config import DecisionThresholds, PlaybackCaps
 from reef_ai.decision_engine.base import DecisionContext
@@ -15,8 +16,8 @@ def _policy(control_fraction=0.0, **t):
     return RuleBasedPolicy(thresholds, PlaybackCaps(), rng=random.Random(0))
 
 
-def _ctx(**kw):
-    base = dict(
+def _ctx(**kw) -> DecisionContext:
+    base: dict[str, Any] = dict(
         health_score=40.0, boat_noise_fraction=0.1,
         fish_activity_total=1.0, hour=12, seconds_since_last_playback=None,
     )

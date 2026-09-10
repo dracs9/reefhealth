@@ -37,7 +37,6 @@ sys.path.insert(0, str(ROOT))
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
@@ -93,8 +92,8 @@ def load_index_classifiers() -> list[Bar]:
             r"    .\.venv\Scripts\python.exe scripts\train_health_model.py"
         )
     df = pd.read_csv(COMPARISON_CSV).sort_values("balanced_accuracy")
-    return [Bar(label=DISPLAY_NAMES.get(r.estimator, r.estimator),
-                value=float(r.balanced_accuracy),
+    return [Bar(label=DISPLAY_NAMES.get(r.estimator, r.estimator),  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
+                value=float(r.balanced_accuracy),  # pyright: ignore[reportAttributeAccessIssue]
                 source=COMPARISON_CSV.name)
             for r in df.itertuples()]
 

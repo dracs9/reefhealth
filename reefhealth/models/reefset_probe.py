@@ -22,7 +22,7 @@ from __future__ import annotations
 import pickle
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -63,7 +63,9 @@ class ReefSetProbe:
         Free-form dict (training config, CV scores, n_per_class, etc.).
     """
 
-    pipeline: object = None
+    # Any, not Pipeline: this module unpickles an sklearn estimator rather than
+    # constructing one, so it deliberately does not import sklearn.
+    pipeline: Any = None
     classes: list[str] = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
 
@@ -126,7 +128,7 @@ class ReefSetProbe:
         presence = self.fish_call_presence_batch(embeddings, threshold)  # (N,10)
         cols = list(FISH_SOUND_TYPES)
         col_max = presence.max(axis=0)
-        result = {col: int(col_max[j]) for j, col in enumerate(cols)}
+        result: dict[str, float] = {col: int(col_max[j]) for j, col in enumerate(cols)}
         result["Phonic richness"] = float(presence.sum(axis=1).mean())
         return result
 

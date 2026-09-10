@@ -191,6 +191,9 @@ def plot(picks: list[Pick], out_dir: Path = OUT_DIR) -> Path:
 
     axes[0].set_ylabel("Frequency (kHz)", fontsize=9)
 
+    if mesh is None:
+        raise RuntimeError("No spectrogram panels were drawn; nothing to scale a colorbar to.")
+
     cax = fig.add_axes((0.893, 0.20, 0.017, 0.555))
     cbar = fig.colorbar(mesh, cax=cax)
     cbar.set_label("Magnitude (dB rel. full scale) — identical scale on both panels",

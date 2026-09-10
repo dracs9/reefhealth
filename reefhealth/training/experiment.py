@@ -19,9 +19,8 @@ Usage
 
 from __future__ import annotations
 
-import json
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Optional
 
@@ -29,8 +28,8 @@ import numpy as np
 import pandas as pd
 
 from reefhealth.features.feature_engineering import feature_matrix_engineered
-from reefhealth.health.index_health import ESTIMATORS, CLASS_NAMES, benchmark_all_estimators
-from reefhealth.evaluation.grouped_cv import run_loso_cv, LOSOResult
+from reefhealth.health.index_health import ESTIMATORS, CLASS_NAMES
+from reefhealth.evaluation.grouped_cv import run_loso_cv
 from reefhealth.paths import LAMONT_XLSX, CHECKPOINTS_DIR
 from reefhealth.utils.logging import get_logger
 

@@ -53,8 +53,9 @@ def pairwise_tests(df: pd.DataFrame, band: str) -> pd.DataFrame:
             g1 = df.loc[df["Habitat type"] == h1, band].dropna().to_numpy()
             g2 = df.loc[df["Habitat type"] == h2, band].dropna().to_numpy()
             u, p = stats.mannwhitneyu(g1, g2, alternative="two-sided")
+            # scipy stubs type the unpacked result as a bare tuple element.
             rows.append({"pair": f"{h1} vs {h2}", "U": u, "p_value": p,
-                         "significant": p < 0.05})
+                         "significant": p < 0.05})  # pyright: ignore[reportOperatorIssue]
     return pd.DataFrame(rows).set_index("pair")
 
 

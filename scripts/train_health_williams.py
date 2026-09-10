@@ -67,7 +67,7 @@ def make_model() -> Pipeline:
 def _metrics(y_true, y_pred, y_proba) -> dict:
     out = {
         "balanced_acc": balanced_accuracy_score(y_true, y_pred),
-        "f1": f1_score(y_true, y_pred, zero_division=0),
+        "f1": f1_score(y_true, y_pred, zero_division=0),  # pyright: ignore[reportArgumentType]
         "n": len(y_true),
     }
     if len(np.unique(y_true)) == 2:
@@ -105,7 +105,8 @@ def eval_train_mixed_site(d, mixed_site: str = "Bontosua") -> tuple[dict, dict, 
     for p in np.unique(reef_te):
         mm = reef_te == p
         rows.append((int(d.y[te][mm][0]), float(proba[mm].mean())))
-    yt = np.array([r[0] for r in rows]); mp = np.array([r[1] for r in rows])
+    yt = np.array([r[0] for r in rows])
+    mp = np.array([r[1] for r in rows])
     reef = _metrics(yt, (mp >= 0.5).astype(int), mp)
     reef["n_plots"] = len(rows)
     return seg, reef, cm
@@ -143,7 +144,9 @@ def eval_loro_bontosua(d) -> dict:
         model = make_model()
         model.fit(X[tr], y[tr])
         pr = model.predict_proba(X[te])[:, 1]
-        yt.extend(y[te]); ypr.extend(pr); yp.extend((pr >= 0.5).astype(int))
+        yt.extend(y[te])
+        ypr.extend(pr)
+        yp.extend((pr >= 0.5).astype(int))
     return _metrics(np.array(yt), np.array(yp), np.array(ypr))
 
 
@@ -159,7 +162,9 @@ def eval_random_bontosua(d) -> dict:
         model = make_model()
         model.fit(X[tr], y[tr])
         pr = model.predict_proba(X[te])[:, 1]
-        yt.extend(y[te]); ypr.extend(pr); yp.extend((pr >= 0.5).astype(int))
+        yt.extend(y[te])
+        ypr.extend(pr)
+        yp.extend((pr >= 0.5).astype(int))
     return _metrics(np.array(yt), np.array(yp), np.array(ypr))
 
 
@@ -175,7 +180,8 @@ def plot_summary(results: dict, cm: np.ndarray) -> None:
     colors = ["#2ca02c", "#1f77b4", "#d62728"]  # honest→leaky
     ax.barh(names, vals, color=colors[:len(names)])
     ax.axvline(0.5, color="gray", ls="--", lw=0.8, label="chance")
-    ax.set_xlim(0, 1); ax.set_xlabel("Balanced accuracy")
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("Balanced accuracy")
     ax.set_title("Health (Healthy vs Degraded) — Indonesia embeddings\n"
                  "green=honest, red=leaky", fontsize=9)
     for i, v in enumerate(vals):
@@ -187,12 +193,14 @@ def plot_summary(results: dict, cm: np.ndarray) -> None:
     sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False,
                 xticklabels=["Degraded", "Healthy"],
                 yticklabels=["Degraded", "Healthy"], ax=ax)
-    ax.set_xlabel("Predicted"); ax.set_ylabel("True")
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("True")
     ax.set_title("Hold-out Bontosua confusion\n(trained on Badi+Salisi)", fontsize=9)
 
     fig.tight_layout()
     path = FIG_DIR / "williams_health_summary.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight"); plt.close(fig)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
     log.info("Saved → %s", path)
 
 
@@ -209,7 +217,7 @@ def main() -> None:
     d = load(region=args.region, feature=args.feature)
     log.info("Loaded %d recordings, embedding dim %d, feature=%s",
              len(d.y), d.X.shape[1], args.feature)
-    print(f"\nSite × condition counts:")
+    print("\nSite × condition counts:")
     print(pd.crosstab(d.site, d.condition).to_string())
 
     # ---- Run evaluations ----

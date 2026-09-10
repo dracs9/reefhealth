@@ -46,7 +46,9 @@ class AmpEnable:
 
     def __init__(self, pin: int, active_high: bool = True) -> None:
         try:
-            from gpiozero import DigitalOutputDevice
+            # Pi-only, and deliberately absent on the dev machine — the except
+            # branch below is the supported path there.
+            from gpiozero import DigitalOutputDevice  # pyright: ignore[reportMissingImports]
         except Exception as exc:  # pragma: no cover - off-Pi
             raise HardwareError(
                 f"AmpEnable: gpiozero unavailable, cannot control amp on pin {pin} ({exc}). "

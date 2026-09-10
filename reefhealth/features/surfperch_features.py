@@ -146,7 +146,7 @@ def recording_fish_features(
 
     # Binary presence: OR across time (was it ever detected?)
     col_max = presence.max(axis=0)
-    result = {col: int(col_max[j]) for j, col in enumerate(cols)}
+    result: dict[str, float] = {col: int(col_max[j]) for j, col in enumerate(cols)}
 
     # Phonic richness: average number of call types per segment
     richness_per_seg = presence.sum(axis=1)          # (N,)
