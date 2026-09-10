@@ -112,7 +112,7 @@ def plot_model_comparison(df: pd.DataFrame) -> None:
                  fontsize=9)
     fig.tight_layout()
     path = FIG_DIR / "model_comparison.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -137,7 +137,7 @@ def plot_feature_ablation(df: pd.DataFrame) -> None:
                 f"{val:.3f}", va="center", fontsize=9)
     fig.tight_layout()
     path = FIG_DIR / "feature_ablation.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -170,7 +170,7 @@ def plot_per_fold_breakdown(df_model: pd.DataFrame) -> None:
     ax.tick_params(axis="x", rotation=20)
     fig.tight_layout()
     path = FIG_DIR / "per_fold_breakdown.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 

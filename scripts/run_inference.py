@@ -95,7 +95,7 @@ def plot_health_by_site(df: pd.DataFrame) -> None:
     fig.suptitle("SurfPerch + Lamont Index Bridge — CSE Inference Results", fontsize=11)
     fig.tight_layout()
     path = FIG_DIR / "health_by_site.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -120,7 +120,7 @@ def plot_feature_distributions(df: pd.DataFrame) -> None:
     fig.suptitle("Acoustic Features by CSE Site", fontsize=11)
     fig.tight_layout()
     path = FIG_DIR / "feature_distributions.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -141,7 +141,7 @@ def plot_time_series(result, out_dir: Path) -> None:
                  fontsize=9)
     fig.tight_layout()
     path = out_dir / f"timeseries_{result.path.stem[:40]}.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved time-series → %s", path)
 

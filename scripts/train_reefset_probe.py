@@ -104,7 +104,7 @@ def plot_confusion(yte, pred, classes) -> None:
     ax.tick_params(labelsize=6)
     fig.tight_layout()
     path = FIG_DIR / "confusion_matrix.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -128,7 +128,7 @@ def plot_per_class(yte, pred, classes) -> None:
         ax.text(v + 0.01, i, f"{v:.2f} (n={int(s)})", va="center", fontsize=7)
     fig.tight_layout()
     path = FIG_DIR / "per_class_recall.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 

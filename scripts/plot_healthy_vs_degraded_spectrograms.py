@@ -213,8 +213,8 @@ def plot(picks: list[Pick], out_dir: Path = OUT_DIR) -> Path:
 
     png = out_dir / f"{STEM}.png"
     svg = out_dir / f"{STEM}.svg"
-    fig.savefig(png, dpi=200)
-    fig.savefig(svg)
+    fig.savefig(str(png), dpi=200)
+    fig.savefig(str(svg))
     plt.close(fig)
     log.info("Saved -> %s", png)
     log.info("Saved -> %s", svg)

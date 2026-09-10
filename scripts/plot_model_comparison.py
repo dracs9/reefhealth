@@ -92,10 +92,13 @@ def load_index_classifiers() -> list[Bar]:
             r"    .\.venv\Scripts\python.exe scripts\train_health_model.py"
         )
     df = pd.read_csv(COMPARISON_CSV).sort_values("balanced_accuracy")
-    return [Bar(label=DISPLAY_NAMES.get(r.estimator, r.estimator),  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]
-                value=float(r.balanced_accuracy),  # pyright: ignore[reportAttributeAccessIssue]
-                source=COMPARISON_CSV.name)
-            for r in df.itertuples()]
+    bars = []
+    for record in df.to_dict("records"):
+        name = str(record["estimator"])
+        bars.append(Bar(label=DISPLAY_NAMES.get(name, name),
+                        value=float(record["balanced_accuracy"]),
+                        source=COMPARISON_CSV.name))
+    return bars
 
 
 def load_embedding_models() -> list[Bar]:
@@ -214,8 +217,8 @@ def plot(sections: list[Section], out_dir: Path = OUT_DIR) -> Path:
 
     png = out_dir / f"{STEM}.png"
     svg = out_dir / f"{STEM}.svg"
-    fig.savefig(png, dpi=200)
-    fig.savefig(svg)
+    fig.savefig(str(png), dpi=200)
+    fig.savefig(str(svg))
     plt.close(fig)
     log.info("Saved -> %s", png)
     log.info("Saved -> %s", svg)

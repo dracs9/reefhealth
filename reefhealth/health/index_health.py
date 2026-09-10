@@ -264,7 +264,7 @@ class ReefHealthEstimator:
     def predict(self, X: np.ndarray) -> np.ndarray:
         """Predict habitat class (int codes 0/1/2) for feature matrix X."""
         pipeline = self._require_fitted()
-        return pipeline.predict(X)
+        return np.asarray(pipeline.predict(X))
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         """Calibrated class probabilities — shape (N, 3)."""

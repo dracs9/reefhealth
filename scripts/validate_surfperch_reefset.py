@@ -74,7 +74,7 @@ def plot_per_class_accuracy(df_pc: pd.DataFrame) -> None:
         ax.text(v + 0.01, i, f"{v:.2f} (n={s})", va="center", fontsize=7)
     fig.tight_layout()
     path = FIG_DIR / "per_class_accuracy.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 
@@ -90,18 +90,23 @@ def plot_threshold_separation(pred, report: pd.DataFrame) -> None:
     axes = np.atleast_1d(axes).ravel()
 
     true_class = np.array(pred.true_class)
+    # Index once, not twice per panel.
+    indexed = report.set_index("group")
+    best_threshold = indexed["best_threshold"].to_dict()
+    best_f1 = indexed["best_f1"].to_dict()
+
     for ax, group in zip(axes, groups):
         members = _group_member_labels(group)
         gp = _group_proba(pred.proba, group)
         is_pos = np.array([c in members for c in true_class])
-        thr = float(report.set_index("group").loc[group, "best_threshold"])
+        thr = float(best_threshold[group])
 
         ax.hist(gp[~is_pos], bins=30, range=(0, 1), alpha=0.5,
                 color="#888", label="neg", density=True)
         ax.hist(gp[is_pos], bins=30, range=(0, 1), alpha=0.6,
                 color="#2ca02c", label="pos", density=True)
         ax.axvline(thr, color="#d62728", linestyle="--", linewidth=1.2)
-        f1 = float(report.set_index("group").loc[group, "best_f1"])
+        f1 = float(best_f1[group])
         ax.set_title(f"{group}\nthr={thr:.3f} F1={f1:.2f}", fontsize=8)
         ax.set_yticks([])
         ax.tick_params(labelsize=7)
@@ -114,7 +119,7 @@ def plot_threshold_separation(pred, report: pd.DataFrame) -> None:
                  fontsize=10)
     fig.tight_layout()
     path = FIG_DIR / "threshold_calibration.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 

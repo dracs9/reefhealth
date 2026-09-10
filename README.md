@@ -215,12 +215,33 @@ so the editor and the command line agree.
 npx --yes pyright@latest          # same engine Pylance runs in VS Code
 ```
 
+**Pylance sees more than the pyright CLI.** The VS Code extension bundles its own
+stubs for `pandas`, `matplotlib` and `sklearn`; the CLI uses whatever those
+packages ship inline. The two disagree, so code can be clean in one and not the
+other. The tree is kept clean under **both**. To reproduce the editor's view
+from a shell:
+
+```powershell
+# point pyright at Pylance's bundled stubs (adjust the version in the path)
+$stubs = (Get-ChildItem "$env:USERPROFILE\.vscode\extensions\ms-python.vscode-pylance-*\dist\bundled\stubs" | Select-Object -Last 1).FullName
+(Get-Content pyrightconfig.json) -replace '^\s*//.*$','' | ConvertFrom-Json |
+  Add-Member -NotePropertyName stubPath -NotePropertyValue $stubs -PassThru |
+  ConvertTo-Json | Set-Content pyrightconfig.pylance-repro.json
+npx --yes pyright@latest -p pyrightconfig.pylance-repro.json
+```
+
+Also note Pylance defaults to `openFilesOnly`, so its Problems panel shows only
+the files you have open — the commands above check the whole workspace.
+
 Scattered `# pyright: ignore[...]` comments mark places where a third-party stub
 is wrong rather than the code — chiefly pandas (`iterrows`/`groupby` scalars
 typed as a union of every possible dtype), scikit-learn (`zero_division=0`
-mistyped as `str`), and `gpiozero`, which is Pi-only and absent on a dev
-machine by design. Prefer a narrow per-line ignore with a reason over widening
-the config, so the rule keeps working everywhere else in the file.
+mistyped as `str`), and `gpiozero`, which is Pi-only and absent on a dev machine
+by design. Most exist for the CLI's inline types and are redundant under
+Pylance's stubs (and vice versa) — that asymmetry is why both must be run.
+Prefer a narrow per-line ignore with a reason over widening the config, and
+prefer an explicit `str()`/`float()` coercion over an ignore where the value
+genuinely is a path or a number.
 
 ---
 

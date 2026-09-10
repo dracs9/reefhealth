@@ -199,7 +199,7 @@ def plot_summary(results: dict, cm: np.ndarray) -> None:
 
     fig.tight_layout()
     path = FIG_DIR / "williams_health_summary.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     log.info("Saved → %s", path)
 

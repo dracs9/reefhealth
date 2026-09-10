@@ -83,8 +83,8 @@ def plot(df_ac: pd.DataFrame, out_dir: Path = OUT_DIR) -> Path:
 
     png = out_dir / f"{STEM}.png"
     svg = out_dir / f"{STEM}.svg"
-    fig.savefig(png, dpi=200, bbox_inches="tight")
-    fig.savefig(svg, bbox_inches="tight")
+    fig.savefig(str(png), dpi=200, bbox_inches="tight")
+    fig.savefig(str(svg), bbox_inches="tight")
     plt.close(fig)
     log.info("Saved -> %s", png)
     log.info("Saved -> %s", svg)

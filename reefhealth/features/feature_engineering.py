@@ -151,4 +151,5 @@ def inference_feature_dict(
         **fish_calls,
     }
     df = pd.DataFrame([row])
-    return build_feature_df(df, feature_set=feature_set).iloc[0].to_dict()
+    features = build_feature_df(df, feature_set=feature_set).iloc[0].to_dict()
+    return {str(name): float(value) for name, value in features.items()}

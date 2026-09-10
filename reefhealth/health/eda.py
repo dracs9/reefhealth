@@ -112,6 +112,7 @@ def plot_index_distributions(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> Path:
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     kw = kruskal_wallis_table(df)
+    p_values = kw["p_value"].to_dict()
 
     n_cols = len(ACOUSTIC_INDEX_COLS)
     fig, axes = plt.subplots(1, n_cols, figsize=(4 * n_cols, 5), sharey=False)
@@ -137,12 +138,12 @@ def plot_index_distributions(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> Path:
         ax.set_xticks(range(len(HABITAT_ORDER)))
         ax.set_xticklabels(HABITAT_ORDER, rotation=25, ha="right", fontsize=9)
         ax.set_title(col, fontsize=10)
-        p = kw.loc[col, "p_value"]
+        p = float(p_values[col])
         ax.set_xlabel(f"KW p={p:.3f}{'*' if p < 0.05 else ''}", fontsize=8)
 
     fig.tight_layout()
     path = out_dir / "index_distributions.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -171,7 +172,7 @@ def plot_fish_call_heatmap(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> Path:
     ax.set_title("Fish-call-type Presence Rate by Habitat (Lamont 2021)", fontsize=11)
     fig.tight_layout()
     path = out_dir / "fish_call_heatmap.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -208,7 +209,7 @@ def plot_phonic_richness_by_site(df: pd.DataFrame, out_dir: Path = FIG_DIR) -> P
 
     fig.tight_layout()
     path = out_dir / "phonic_richness_by_site.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -254,7 +255,7 @@ def plot_coral_cover_vs_aci(df_acoustic: pd.DataFrame,
     fig.suptitle("Acoustic Indices vs Benthic Coral Cover (Lamont 2021)", fontsize=11)
     fig.tight_layout()
     path = out_dir / "acoustic_vs_coral_cover.png"
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(str(path), dpi=150, bbox_inches="tight")
     plt.close(fig)
     return path
 

@@ -71,7 +71,8 @@ class LOSOResult:
 
     @property
     def macro_f1(self) -> float:
-        return f1_score(self.y_true_all, self.y_pred_all, average="macro", zero_division=0)  # pyright: ignore[reportArgumentType]
+        return float(f1_score(self.y_true_all, self.y_pred_all, average="macro",
+                              zero_division=0))  # pyright: ignore[reportArgumentType]
 
     @property
     def confusion_matrix(self) -> np.ndarray:
