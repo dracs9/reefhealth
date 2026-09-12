@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from reef_ai.config import DEFAULT_CAPTURE_POOL_DIR, PlatformConfig
+from reef_ai.config import PlatformConfig
 from reef_ai.hardware.interfaces import (
     CaptureMeta,
     EnvReading,
@@ -54,8 +54,8 @@ def _finite_or_none(value) -> bool:
 
 # --- fixtures --------------------------------------------------------------
 @pytest.fixture
-def mock_hydrophone() -> Hydrophone:
-    return MockHydrophone(DEFAULT_CAPTURE_POOL_DIR, seed=7)
+def mock_hydrophone(audio_pool) -> Hydrophone:
+    return MockHydrophone(audio_pool, seed=7)
 
 
 @pytest.fixture
@@ -152,9 +152,8 @@ def test_mock_hydrophone_contract(mock_hydrophone):
     assert_hydrophone_contract(mock_hydrophone, 2.0, 16000, honours_request=False)
 
 
-def test_mock_speaker_contract(tmp_path):
-    sound = sorted(DEFAULT_CAPTURE_POOL_DIR.glob("*.wav"))[0]
-    handle = assert_speaker_contract(MockSpeaker(audible=False), sound, duration_s=1.0)
+def test_mock_speaker_contract(sample_wav):
+    handle = assert_speaker_contract(MockSpeaker(audible=False), sample_wav, duration_s=1.0)
     # The mock emits nothing, so it must not claim its end time was observed.
     assert handle.measured is False
 
@@ -182,12 +181,11 @@ def test_real_hydrophone_contract(real_hydrophone):
 
 
 @_hardware
-def test_real_speaker_contract():
+def test_real_speaker_contract(sample_wav):
     cfg = _hw_cfg()
     speaker = build_speaker(cfg)
-    sound = sorted(DEFAULT_CAPTURE_POOL_DIR.glob("*.wav"))[0]
     try:
-        handle = assert_speaker_contract(speaker, sound, duration_s=1.0)
+        handle = assert_speaker_contract(speaker, sample_wav, duration_s=1.0)
         # A field speaker must report a measured end time; the experiment loop
         # cannot otherwise know when it is safe to record the response.
         assert handle.measured is True

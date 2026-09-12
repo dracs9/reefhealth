@@ -10,7 +10,6 @@ works with the real science core and that ``PipelineBackend`` adds no divergence
 
 from __future__ import annotations
 
-import glob
 import json
 from pathlib import Path
 
@@ -40,13 +39,6 @@ FISH_GROUPS = {
 }
 
 
-def _wav() -> str:
-    matches = sorted(glob.glob("datasets/tutorial_sample_data/sample_data/H.*.wav"))
-    if not matches:
-        pytest.skip("no tutorial WAVs available")
-    return matches[0]
-
-
 @pytest.fixture(scope="module")
 def backend():
     from reef_ai.health_model.assessor import PipelineBackend
@@ -54,8 +46,8 @@ def backend():
     return PipelineBackend("logistic_regression")  # loads TF once for the module
 
 
-def test_pipeline_estimate_is_validated_and_json_safe(backend):
-    est = backend.assess(_wav())
+def test_pipeline_estimate_is_validated_and_json_safe(backend, sample_wav):
+    est = backend.assess(str(sample_wav))
     assert est.model_version.startswith("reefhealth-pipeline:")
     assert est.is_validated is True
     assert set(est.fish_activity.keys()) == FISH_GROUPS
@@ -68,11 +60,11 @@ def test_pipeline_estimate_is_validated_and_json_safe(backend):
     assert not _numpy_leaks(payload), _numpy_leaks(payload)
 
 
-def test_adapter_matches_core(backend):
+def test_adapter_matches_core(backend, sample_wav):
     """The adapter must reproduce the validated core exactly (no divergence)."""
     from reefhealth.inference.pipeline import ReefHealthPipeline
 
-    wav = _wav()
+    wav = str(sample_wav)
     est = backend.assess(wav)
     raw = ReefHealthPipeline.from_checkpoint(estimator_name="logistic_regression").run(wav)
     assert est.health_score == pytest.approx(raw.health_score, abs=1e-6)
@@ -80,7 +72,7 @@ def test_adapter_matches_core(backend):
     assert est.boat_noise_fraction == pytest.approx(raw.anthropogenic_fraction(), abs=1e-6)
 
 
-def test_pipeline_full_cycle_persists(tmp_path):
+def test_pipeline_full_cycle_persists(tmp_path, audio_pool):
     from reef_ai.config import PlatformConfig
     from reef_ai.experiments.report import assert_observation_only
     from reef_ai.station import build_station
@@ -89,6 +81,7 @@ def test_pipeline_full_cycle_persists(tmp_path):
         deployment_id="pipe-val",
         db_url=f"sqlite:///{(tmp_path / 'reef.db').as_posix()}",
         assessor_backend="pipeline",
+        capture_pool_dir=audio_pool,
     )
     st = build_station(cfg)
     out = st.runner.run_cycle(now_hour=12)

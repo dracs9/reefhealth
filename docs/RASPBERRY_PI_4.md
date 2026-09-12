@@ -277,7 +277,20 @@ python -m pytest tests/reef_ai -q -m slow
 ```
 
 Expect 3 passed. This is your proof that the 97 MB model and the checkpoints
-survived the copy intact. It is also the first time TF loads, so it will be
+survived the copy intact.
+
+If you did not copy `datasets/seed_pool`, the suite falls back to a handful of
+**synthetic** WAVs and says so in a warning. The run still proves what this step
+is for — the checkpoints and SavedModel load and the pipeline executes — but any
+health score it prints is meaningless. To test against real recordings from a
+pool somewhere else, point it there:
+`REEF_AI_TEST_AUDIO=/path/to/wavs python -m pytest tests/reef_ai -q -m slow`.
+
+The plain suite works here too, and is a good broader check of the install:
+
+```bash
+python -m pytest tests/reef_ai -q     # expect 45 passed, 6 deselected
+``` It is also the first time TF loads, so it will be
 slow and is a good early warning of memory trouble.
 
 ---
@@ -434,6 +447,7 @@ a Pi 4 and a Pi 5.
 | Health scores look flat / fish features all zero | The ReefSet probe did not load and said nothing about it. Run the §5 assertion. |
 | Cycle aborts with `sound library empty` | `datasets/seed_pool/` is missing or has no `H.*.wav`. See §2. |
 | `ModuleNotFoundError: No module named 'reefhealth.datasets'` | The clone is incomplete — a `.gitignore` pattern without a leading slash excluded a source package. Run the §2 completeness check; fix on the dev box and `git pull`. |
+| `FileNotFoundError: MockHydrophone: no files matching '*.wav'` | The test audio pool is empty. Copy `datasets/seed_pool` (§2), or set `REEF_AI_TEST_AUDIO` to a directory of WAVs. With neither, the suite synthesizes stand-in audio and warns. |
 | Odd DB errors after copying an old `reef_ai.db` | `ensure_schema()` adds missing nullable columns on connect, but it cannot undo other drift. Easiest fix on a bench board: move the old DB aside and let a fresh one be created. |
 
 ---

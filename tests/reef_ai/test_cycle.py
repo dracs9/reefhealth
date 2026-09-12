@@ -26,16 +26,19 @@ EXPECTED_METRICS = {
 }
 
 
-def _cfg(tmp_path) -> PlatformConfig:
+def _cfg(tmp_path, audio_pool) -> PlatformConfig:
     return PlatformConfig(
         deployment_id="test-dep",
         db_url=f"sqlite:///{(tmp_path / 'reef.db').as_posix()}",
         assessor_backend="heuristic",
+        # Explicit, so the suite does not depend on the 1.5 GB gitignored
+        # tutorial dataset being present (see conftest.audio_pool).
+        capture_pool_dir=audio_pool,
     )
 
 
-def test_run_cycle_persists_experiment_and_responses(tmp_path):
-    st = build_station(_cfg(tmp_path))
+def test_run_cycle_persists_experiment_and_responses(tmp_path, audio_pool):
+    st = build_station(_cfg(tmp_path, audio_pool))
     assert st.library.count() > 0                 # sounds were seeded
 
     out = st.runner.run_cycle(now_hour=12)
@@ -56,16 +59,16 @@ def test_run_cycle_persists_experiment_and_responses(tmp_path):
     assert "OBSERVATIONS" in out["report"]
 
 
-def test_baseline_and_post_are_distinct_recordings(tmp_path):
-    st = build_station(_cfg(tmp_path))
+def test_baseline_and_post_are_distinct_recordings(tmp_path, audio_pool):
+    st = build_station(_cfg(tmp_path, audio_pool))
     out = st.runner.run_cycle(now_hour=12)
     # MockHydrophone serves different real WAVs -> honest variation, not a
     # fabricated recovery.
     assert out["baseline_recording_id"] != out["post_recording_id"]
 
 
-def test_playback_path_persists_session(tmp_path):
-    cfg = _cfg(tmp_path)
+def test_playback_path_persists_session(tmp_path, audio_pool):
+    cfg = _cfg(tmp_path, audio_pool)
     cfg.thresholds.health_score_max_for_playback = 100.0   # always eligible
     cfg.thresholds.control_fraction = 0.0                  # never a control
     st = build_station(cfg)
@@ -76,8 +79,8 @@ def test_playback_path_persists_session(tmp_path):
     assert "Cycle type   : PLAYBACK" in out["report"]
 
 
-def test_control_path_marks_control(tmp_path):
-    cfg = _cfg(tmp_path)
+def test_control_path_marks_control(tmp_path, audio_pool):
+    cfg = _cfg(tmp_path, audio_pool)
     cfg.thresholds.health_score_max_for_playback = 100.0
     cfg.thresholds.control_fraction = 1.0                  # always a silent control
     st = build_station(cfg)
@@ -87,8 +90,8 @@ def test_control_path_marks_control(tmp_path):
     assert "SILENT CONTROL" in out["report"]
 
 
-def test_health_estimate_is_persisted(tmp_path):
-    st = build_station(_cfg(tmp_path))
+def test_health_estimate_is_persisted(tmp_path, audio_pool):
+    st = build_station(_cfg(tmp_path, audio_pool))
     st.runner.run_cycle(now_hour=12)
     latest = st.repo.latest_health(st.deployment_id)
     assert latest is not None
@@ -153,18 +156,18 @@ class _NonBlockingProjector:
         self._ends_at = None
 
 
-def _playback_cfg(tmp_path, settle_s: float) -> PlatformConfig:
-    cfg = _cfg(tmp_path)
+def _playback_cfg(tmp_path, audio_pool, settle_s: float) -> PlatformConfig:
+    cfg = _cfg(tmp_path, audio_pool)
     cfg.thresholds.health_score_max_for_playback = 100.0   # always eligible
     cfg.thresholds.control_fraction = 0.0                  # never a control
     cfg.hardware.settle_s = settle_s
     return cfg
 
 
-def test_post_capture_waits_for_playback_and_settle(tmp_path):
+def test_post_capture_waits_for_playback_and_settle(tmp_path, audio_pool):
     settle_s = 0.3
     speaker = _NonBlockingProjector(emit_s=0.4)
-    cfg = _playback_cfg(tmp_path, settle_s)
+    cfg = _playback_cfg(tmp_path, audio_pool, settle_s)
     st = build_station(cfg, speaker=speaker)
     st.recorder.hydrophone = _RecordingHydrophone(st.recorder.hydrophone)
 
@@ -184,10 +187,10 @@ def test_post_capture_waits_for_playback_and_settle(tmp_path):
     )
 
 
-def test_simulation_does_not_pay_the_settle_delay(tmp_path):
+def test_simulation_does_not_pay_the_settle_delay(tmp_path, audio_pool):
     # The mock emits nothing, so there is nothing to wait for and no reason to
     # slow every simulated cycle down by settle_s.
-    cfg = _playback_cfg(tmp_path, settle_s=5.0)
+    cfg = _playback_cfg(tmp_path, audio_pool, settle_s=5.0)
     st = build_station(cfg)
 
     started = time.monotonic()
@@ -198,8 +201,8 @@ def test_simulation_does_not_pay_the_settle_delay(tmp_path):
     assert elapsed < 5.0
 
 
-def test_playback_session_records_whether_end_time_was_measured(tmp_path):
-    st = build_station(_playback_cfg(tmp_path, settle_s=0.0))
+def test_playback_session_records_whether_end_time_was_measured(tmp_path, audio_pool):
+    st = build_station(_playback_cfg(tmp_path, audio_pool, settle_s=0.0))
     st.runner.run_cycle(now_hour=12)
 
     session = st.repo.list_playback_sessions()[0]
@@ -211,10 +214,10 @@ def test_playback_session_records_whether_end_time_was_measured(tmp_path):
     assert session["requested_duration_s"] == session["duration_s"]
 
 
-def test_cycle_failure_stops_the_speaker(tmp_path, monkeypatch):
+def test_cycle_failure_stops_the_speaker(tmp_path, audio_pool, monkeypatch):
     """A crash after playback must not leave the projector driving."""
     speaker = _NonBlockingProjector(emit_s=0.05)
-    st = build_station(_playback_cfg(tmp_path, settle_s=0.0), speaker=speaker)
+    st = build_station(_playback_cfg(tmp_path, audio_pool, settle_s=0.0), speaker=speaker)
 
     # Fail on the SECOND assessment, i.e. after the stimulus has been emitted —
     # the case where a still-driving amplifier would be left behind.
@@ -234,8 +237,8 @@ def test_cycle_failure_stops_the_speaker(tmp_path, monkeypatch):
     assert speaker.stopped >= 1
 
 
-def test_capture_provenance_is_persisted(tmp_path):
-    st = build_station(_cfg(tmp_path))
+def test_capture_provenance_is_persisted(tmp_path, audio_pool):
+    st = build_station(_cfg(tmp_path, audio_pool))
     out = st.runner.run_cycle(now_hour=12)
 
     rec = st.repo.get_recording(out["baseline_recording_id"])
