@@ -10,15 +10,17 @@ __pycache__/
 
 
 # artifacts / outputs
-artifacts/
+/artifacts/
 *.pth
 *.ckpt
 
 # large raw data & models (keep out of VCS; document provenance instead)
-datasets/
-ReefSet_v1.0/dataset/
-surfperch-tensorflow2-1-v1/
-ReefSet_v1.0/*.json
+# Leading slash matters: a bare "datasets/" also matches reefhealth/datasets/,
+# which is source code, and silently keeps the dataset loaders out of the repo.
+/datasets/
+/ReefSet_v1.0/dataset/
+/surfperch-tensorflow2-1-v1/
+/ReefSet_v1.0/*.json
 
 # editor / OS
 .DS_Store
