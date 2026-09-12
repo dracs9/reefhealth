@@ -205,6 +205,17 @@ CLAUDE.md              guidance + non-negotiable scientific rules — read this 
 python -m pytest tests/reef_ai -q -m hardware
 ```
 
+## Running on a Raspberry Pi
+
+**[`docs/RASPBERRY_PI_4.md`](docs/RASPBERRY_PI_4.md)** — blank Pi 4 to a verified
+station: what to copy (a `git clone` gets you code only), pinned dependencies,
+I²S/1-Wire overlays and wiring, the selftest, the hardware conformance suite, and
+the SQL that proves a cycle was real. `configs/station_pi4.yaml` is the matching
+profile; `configs/station_pi.yaml` is the Pi 5 equivalent.
+
+What is and is not ready for a field deployment: [`docs/HARDWARE_READINESS.md`](docs/HARDWARE_READINESS.md).
+Turning device-relative dBFS into real sound pressure: [`docs/CALIBRATION.md`](docs/CALIBRATION.md).
+
 ## Lint and type checking
 
 Both are expected to report zero. Pylance settings live in `pyrightconfig.json`,

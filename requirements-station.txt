@@ -1,7 +1,9 @@
-# Edge dependencies for the Raspberry Pi 5 station (aarch64 Linux).
+# Edge dependencies for the Raspberry Pi station (Pi 4 or Pi 5, aarch64 Linux).
 #
 #   python3 -m venv .venv && . .venv/bin/activate
 #   pip install -r requirements-station.txt
+#
+# Full bring-up guide: docs/RASPBERRY_PI_4.md
 #
 # Why this file exists instead of `uv sync`:
 #   pyproject.toml pins torch to a CUDA 13.0 *Windows* index and restricts
@@ -15,27 +17,44 @@
 # pipeline is TensorFlow (SurfPerch) + scikit-learn. xgboost, optuna, umap and
 # the plotting stack are training-time only and are not installed here.
 
+# --- PICKLE COMPATIBILITY — exact pins, do not loosen ----------------------
+# The checkpoints in artifacts/checkpoints/ are raw `pickle.load` (no joblib:
+# see reefhealth/health/index_health.py and reefhealth/models/reefset_probe.py),
+# so the unpickling environment must match the one that wrote them. A newer
+# scikit-learn will at best warn and at worst fail to reconstruct the estimator.
+#
+# These three are the versions on the dev box that produced the current .pkl
+# files. Regenerate this block after any retraining with:
+#
+#   .\.venv\Scripts\python.exe -c "import importlib.metadata as m; \
+#     print('\n'.join(f'{p}=={m.version(p)}' for p in ['scikit-learn','numpy','scipy']))"
+#
+scikit-learn==1.9.0
+numpy==2.4.6
+scipy==1.18.0
+
 # --- audio I/O + hardware -------------------------------------------------
 sounddevice>=0.4.6         # PortAudio capture/playback; needs `apt install libportaudio2`
-soundfile>=0.12.1          # WAV read/write (libsndfile)
-numpy>=1.26
+soundfile>=0.12.1          # WAV read/write; needs `apt install libsndfile1`
 gpiozero>=2.0              # MAX98357A amp-enable (SD) line
-lgpio>=0.2.2.0             # gpiozero pin factory for the Pi 5 (RPi.GPIO does not work on Pi 5)
+lgpio>=0.2.2.0             # gpiozero pin factory. Works on Pi 4 and Pi 5; it is
+                           # *required* on the Pi 5, where RPi.GPIO does not work.
 
 # --- signal processing / model -------------------------------------------
 librosa>=0.10.1            # resampling + spectral features
-scipy>=1.11
-scikit-learn>=1.4          # the health classifiers; must match the version the
-                           # .pkl checkpoints in artifacts/checkpoints/ were pickled with
 pandas>=2.1
 
 # TensorFlow for the SurfPerch backbone. Only needed for assessor_backend
 # "pipeline"; the heuristic backend runs without it. aarch64 wheels are large
-# and slow to install — expect several minutes, and check the per-capture
-# runtime on the board before trusting the loop to keep up (see
+# and slow to install — expect several minutes, and on a 4 GB Pi 4 check the
+# per-capture runtime before trusting the loop to keep up (see
 # docs/HARDWARE_READINESS.md section 5: exporting to TFLite is still open work).
+# If no aarch64 wheel matches your Python version, see docs/RASPBERRY_PI_4.md
+# section 3 for the fallback.
 tensorflow>=2.16,<2.22
-tensorflow-hub>=0.16.1
+
+# tensorflow-hub is intentionally NOT listed: the inference path calls
+# tf.saved_model.load directly and never imports it.
 
 # --- platform layer -------------------------------------------------------
 sqlalchemy>=2.0
@@ -44,3 +63,4 @@ uvicorn>=0.29
 pydantic>=2.6
 apscheduler>=3.10          # CycleScheduler (not yet wired into the app)
 pyyaml>=6.0
+setuptools                 # some TF builds still import pkg_resources at runtime

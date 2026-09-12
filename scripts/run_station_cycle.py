@@ -26,7 +26,10 @@ from reef_ai.station import build_station           # noqa: E402
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cycles", type=int, default=1, help="number of cycles to run")
-    ap.add_argument("--backend", choices=["heuristic", "pipeline"], default="heuristic")
+    # default None, not "heuristic": with --config, an unconditional value here
+    # would silently clobber a YAML that asks for the validated pipeline.
+    ap.add_argument("--backend", choices=["heuristic", "pipeline"], default=None,
+                    help="assessor backend (default: heuristic, or whatever --config sets)")
     ap.add_argument("--hour", type=int, default=None, help="override local hour (0-23)")
     ap.add_argument("--speaker", choices=["mock", "laptop"], default="mock",
                     help="'laptop' emits playback audibly through the local speakers")
@@ -39,7 +42,9 @@ def main() -> None:
     if args.config is not None:
         # The file owns the hardware block; only explicitly-passed CLI flags
         # override it, so --speaker cannot silently mute a real rig.
-        overrides: dict = {"assessor_backend": args.backend}
+        overrides: dict = {}
+        if args.backend is not None:
+            overrides["assessor_backend"] = args.backend
         if args.speaker != "mock":
             overrides["speaker_backend"] = args.speaker
         if args.speaker_blocking:
@@ -47,7 +52,7 @@ def main() -> None:
         cfg = PlatformConfig.load(args.config).merge(overrides)
     else:
         cfg = PlatformConfig(
-            assessor_backend=args.backend,
+            assessor_backend=args.backend or "heuristic",
             speaker_backend=args.speaker,
             speaker_blocking=args.speaker_blocking,
         )

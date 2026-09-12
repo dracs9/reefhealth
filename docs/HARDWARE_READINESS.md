@@ -14,8 +14,10 @@ working in-water run and a *trustworthy unattended* one.
 Legend: **P0** = blocks any hardware run · **P1** = blocks a trustworthy /
 unattended deployment · **P2** = quality, do before a long field campaign.
 
-Start here on the hardware:
-`python scripts/hardware_selftest.py --config configs/station_pi.yaml`
+Start here on the hardware: **`docs/RASPBERRY_PI_4.md`** — blank board to
+verified station, step by step. The single most useful command in it is
+`python scripts/hardware_selftest.py --config configs/station_pi4.yaml`
+(or `configs/station_pi.yaml` on a Pi 5).
 
 ---
 
