@@ -77,6 +77,23 @@ git clone <your-remote> ~/bioacustic
 cd ~/bioacustic
 ```
 
+First, check the clone is complete. A `.gitignore` pattern without a leading
+slash matches at every depth, which is an easy way to exclude a source package
+by accident and not find out until an import fails deep in a run:
+
+```bash
+python3 - <<'EOF'
+import pathlib
+missing = [p for p in ("reefhealth/datasets", "reefhealth/inference",
+                       "reefhealth/models", "reef_ai/hardware")
+           if not pathlib.Path(p, "__init__.py").exists()]
+print("MISSING PACKAGES:", missing) if missing else print("package tree OK")
+EOF
+```
+
+If anything is listed, the fix is on the dev box, not here: un-ignore it
+(`/datasets/`, not `datasets/`), commit, and pull again.
+
 **A clone gives you code only.** `.gitignore` excludes `artifacts/`, `datasets/`
 and `surfperch-tensorflow2-1-v1/`, so the model and the checkpoints have to be
 copied across separately. Everything resolves relative to the repository root
@@ -416,6 +433,7 @@ a Pi 4 and a Pi 5.
 | `FileNotFoundError: Checkpoint not found` | §2 copy incomplete. The path in the message is exactly where the file must be. |
 | Health scores look flat / fish features all zero | The ReefSet probe did not load and said nothing about it. Run the §5 assertion. |
 | Cycle aborts with `sound library empty` | `datasets/seed_pool/` is missing or has no `H.*.wav`. See §2. |
+| `ModuleNotFoundError: No module named 'reefhealth.datasets'` | The clone is incomplete — a `.gitignore` pattern without a leading slash excluded a source package. Run the §2 completeness check; fix on the dev box and `git pull`. |
 | Odd DB errors after copying an old `reef_ai.db` | `ensure_schema()` adds missing nullable columns on connect, but it cannot undo other drift. Easiest fix on a bench board: move the old DB aside and let a fresh one be created. |
 
 ---
