@@ -94,7 +94,7 @@ hardware:
     # the Pi — the system default may be HDMI or the headphone jack.
     device: MAX98357A
     blocking: true              # required when amp_enable_pin is set
-    amp_enable_pin: 17          # BCM pin wired to the MAX98357A SD line
+    amp_enable_pin: null          # BCM pin wired to the MAX98357A SD line
     amp_enable_active_high: true
     amp_warmup_s: 0.2
 

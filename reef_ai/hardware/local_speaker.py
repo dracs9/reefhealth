@@ -82,6 +82,7 @@ class SoundDeviceSpeaker:
 
         data, sr = sf.read(str(sound_path), dtype="float32", always_2d=True)
         audio = self._fit_to_duration(data, sr, duration_s) * np.float32(gain)
+        audio = self._match_device_channels(audio)
         played_s = len(audio) / sr if sr else 0.0
 
         self._stopped = False
@@ -160,6 +161,30 @@ class SoundDeviceSpeaker:
         """Called once emission has stopped (e.g. mute the amp). Must be idempotent."""
 
     # -- helpers ------------------------------------------------------------
+    def _match_device_channels(self, audio: np.ndarray) -> np.ndarray:
+        """Duplicate mono content to stereo when the device will not take mono.
+
+        The reef clip library is mono, but an I2S DAC such as the MAX98357A is
+        stereo-only. Handing PortAudio a 1-channel buffer for it either fails
+        outright (ALSA: "Channels count non available") or is reinterpreted as
+        interleaved stereo — which halves the emission and drops it an octave,
+        so the station records a "playback" that never happened as intended.
+
+        Duplicating to both channels also makes the emission independent of the
+        MAX98357A's SD_MODE channel select: at a 3.3 V enable it reproduces the
+        left channel only, and mono-on-both means that is the content either way.
+        """
+        if audio.ndim != 2 or audio.shape[1] != 1:
+            return audio
+        try:
+            info = self._sd.query_devices(self.device, "output")
+            available = int(info.get("max_output_channels", 1))
+        except Exception:  # pragma: no cover - diagnostics only
+            return audio
+        if available < 2:
+            return audio
+        return np.repeat(audio, 2, axis=1)
+
     @staticmethod
     def _fit_to_duration(data: np.ndarray, sr: int, duration_s: float) -> np.ndarray:
         """Tile (loop) or trim ``data`` to exactly ``duration_s`` seconds."""
