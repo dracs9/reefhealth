@@ -4,7 +4,7 @@ Run this on the Pi first, and again on deck before every deployment. It builds
 the drivers from a config, exercises each one, and prints what it actually
 observed — not what the config claims.
 
-    python scripts/hardware_selftest.py --config configs/station_pi.yaml
+    python scripts/hardware_selftest.py --config configs/station_pi4.yaml
 
 Exits non-zero if any device that the config says should exist did not work, so
 it can gate a deployment script or a systemd start.
@@ -350,7 +350,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", type=Path, default=None,
-                    help="station YAML (e.g. configs/station_pi.yaml)")
+                    help="station YAML (e.g. configs/station_pi4.yaml)")
     ap.add_argument("--capture-seconds", type=float, default=3.0)
     ap.add_argument("--tone-seconds", type=float, default=1.0)
     ap.add_argument("--tone-volume", type=float, default=0.2,

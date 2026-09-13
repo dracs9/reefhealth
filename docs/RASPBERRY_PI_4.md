@@ -13,21 +13,22 @@ not ready for an unattended deployment.
 
 ---
 
-## 0. What differs from the Pi 5
+## 0. Board assumptions
 
-Very little. The MAX98357A is I²S on both boards, the wiring is identical, and
-`lgpio` works on both (it is only *mandatory* on the Pi 5). The real differences:
+This guide targets a **Raspberry Pi 4 (4 GB)** and it is the only board the repo
+ships a config for:
 
-| | Pi 4 | Pi 5 |
-|---|---|---|
-| Config file | `configs/station_pi4.yaml` | `configs/station_pi.yaml` |
-| `hardware.profile` | `pi4-v1` | `pi-v1` |
-| CPU | ~half the Pi 5 | baseline |
-| RAM here | 4 GB — the binding constraint | often 8 GB |
+| | |
+|---|---|
+| Config file | `configs/station_pi4.yaml` |
+| `hardware.profile` | `pi4-v1` |
+| RAM | 4 GB — the binding constraint |
+| GPIO pin factory | `lgpio` |
 
-The profile string differs so that recordings from the two boards stay
-distinguishable in the `deployments` table. The CPU gap is why §9 measures the
-per-capture time instead of assuming the loop can keep up.
+The profile string is written to the `deployments` table so field data is never
+mislabelled as simulation, and so data stays distinguishable if you later add a
+second board. RAM and CPU are why §9 measures the real per-capture time instead
+of assuming the loop can keep up — do not skip it.
 
 ---
 
@@ -332,8 +333,14 @@ Re-run until it exits 0 with no FAIL lines.
 ## 7. Hardware conformance tests
 
 ```bash
-python -m pytest tests/reef_ai -q -m hardware
+REEF_AI_HW_CONFIG=configs/station_pi4.yaml python -m pytest tests/reef_ai -q -m hardware
 ```
+
+`REEF_AI_HW_CONFIG` defaults to `configs/station_pi4.yaml`, so the env var is
+only needed if you point the suite at a different rig. Pointed at the wrong
+config, these tests fail in ways that look like hardware faults but are not —
+e.g. `cannot capture at 32000 Hz` when the interface offers only 44100/48000, or
+`No output device matching ...` when the card name does not match.
 
 These are the behavioural guarantees the rest of the platform relies on, and
 both the mock and the real drivers must satisfy them. On real hardware they
@@ -426,8 +433,8 @@ does not comfortably fit inside your intended interval, the loop falls behind
 silently — there is no back-pressure.
 
 Write the number down. It is the input to the TFLite decision in
-`docs/HARDWARE_READINESS.md` §5, and it is the number that differs most between
-a Pi 4 and a Pi 5.
+`docs/HARDWARE_READINESS.md` §5, and it is the number most sensitive to the
+board you are on.
 
 ---
 

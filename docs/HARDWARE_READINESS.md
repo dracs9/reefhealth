@@ -16,8 +16,7 @@ unattended deployment · **P2** = quality, do before a long field campaign.
 
 Start here on the hardware: **`docs/RASPBERRY_PI_4.md`** — blank board to
 verified station, step by step. The single most useful command in it is
-`python scripts/hardware_selftest.py --config configs/station_pi4.yaml`
-(or `configs/station_pi.yaml` on a Pi 5).
+`python scripts/hardware_selftest.py --config configs/station_pi4.yaml`.
 
 ---
 
@@ -71,9 +70,9 @@ Also fixed: nested YAML overrides silently produced raw dicts instead of
 dataclasses (`_from_plain` compared a stringified annotation against a class),
 which would have made the whole hardware block unusable from a config file.
 
-**Still open:** `configs/station_pi.yaml` ships with placeholder device names
-(`USB`, `hifiberry`) — set these from the selftest device listing. Prefer a name
-substring over an index; USB indices move between boots.
+**Still open:** `configs/station_pi4.yaml` ships with a placeholder capture device
+name (`USB`) — set it from the selftest device listing. Prefer a name substring
+over an index; USB indices move between boots.
 
 ---
 
@@ -185,12 +184,13 @@ re-resolve there risks swapping the CUDA torch build for a CPU one.
   it is too slow, export SurfPerch to **TFLite/ONNX** and re-validate that the
   exported embeddings reproduce the 0.85 / 0.79 numbers (do not assume they do);
 - `librosa.resample` on every segment is CPU-heavy — prefer capturing natively
-  at 32 kHz where the hydrophone allows (`configs/station_pi.yaml` already
-  requests this), or use a cheaper polyphase resampler.
+  at 32 kHz where the hydrophone allows, or use a cheaper polyphase resampler.
+  `configs/station_pi4.yaml` captures at 48 kHz because that interface offers
+  only 44100/48000, so every segment on this board is resampled.
 
 ### 5.1 Default backend is the unvalidated one
 `PlatformConfig.assessor_backend` defaults to `"heuristic"`, which is explicitly
-**not a validated health model**. `configs/station_pi.yaml` sets `pipeline`, and
+**not a validated health model**. `configs/station_pi4.yaml` sets `pipeline`, and
 the selftest warns when a non-mock profile is paired with a non-pipeline
 backend — but the code default is unchanged, and `build_station()` still does
 not fail fast when the checkpoints under `artifacts/checkpoints/` are missing.

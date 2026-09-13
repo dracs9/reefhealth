@@ -1,4 +1,4 @@
-# Edge dependencies for the Raspberry Pi station (Pi 4 or Pi 5, aarch64 Linux).
+# Edge dependencies for the Raspberry Pi 4 station (aarch64 Linux).
 #
 #   python3 -m venv .venv && . .venv/bin/activate
 #   pip install -r requirements-station.txt
@@ -37,8 +37,8 @@ scipy==1.18.0
 sounddevice>=0.4.6         # PortAudio capture/playback; needs `apt install libportaudio2`
 soundfile>=0.12.1          # WAV read/write; needs `apt install libsndfile1`
 gpiozero>=2.0              # MAX98357A amp-enable (SD) line
-lgpio>=0.2.2.0             # gpiozero pin factory. Works on Pi 4 and Pi 5; it is
-                           # *required* on the Pi 5, where RPi.GPIO does not work.
+lgpio>=0.2.2.0             # gpiozero pin factory. Preferred over RPi.GPIO on the
+                           # Pi 4 and the only option on newer boards.
 
 # --- signal processing / model -------------------------------------------
 librosa>=0.10.1            # resampling + spectral features

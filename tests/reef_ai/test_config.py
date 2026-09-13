@@ -77,11 +77,11 @@ def test_roundtrip_through_yaml(tmp_path: Path):
 
 def test_shipped_pi_config_loads():
     """The committed Pi profile must stay loadable — unknown keys raise."""
-    path = Path("configs/station_pi.yaml")
+    path = Path("configs/station_pi4.yaml")
     if not path.exists():
         import pytest as _pytest
 
-        _pytest.skip("configs/station_pi.yaml not present")
+        _pytest.skip("configs/station_pi4.yaml not present")
 
     cfg = PlatformConfig.load(path)
     assert cfg.hardware.profile != "mock"

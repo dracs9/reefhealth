@@ -211,7 +211,7 @@ python -m pytest tests/reef_ai -q -m hardware
 station: what to copy (a `git clone` gets you code only), pinned dependencies,
 I²S/1-Wire overlays and wiring, the selftest, the hardware conformance suite, and
 the SQL that proves a cycle was real. `configs/station_pi4.yaml` is the matching
-profile; `configs/station_pi.yaml` is the Pi 5 equivalent.
+profile.
 
 What is and is not ready for a field deployment: [`docs/HARDWARE_READINESS.md`](docs/HARDWARE_READINESS.md).
 Turning device-relative dBFS into real sound pressure: [`docs/CALIBRATION.md`](docs/CALIBRATION.md).

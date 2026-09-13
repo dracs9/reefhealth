@@ -11,7 +11,7 @@ drivers run by default. Real drivers are marked ``hardware`` and are deselected
 unless you run on the station itself::
 
     python -m pytest tests/reef_ai -m hardware -q
-    REEF_AI_HW_CONFIG=configs/station_pi.yaml python -m pytest tests/reef_ai -m hardware -q
+    REEF_AI_HW_CONFIG=/path/to/other_station.yaml python -m pytest tests/reef_ai -m hardware -q
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from reef_ai.hardware.registry import build_hydrophone, build_sensors, build_spe
 
 # Real-hardware runs are opt-in and configured by env var so this file needs no
 # edits to point at a different rig.
-HW_CONFIG = os.environ.get("REEF_AI_HW_CONFIG", "configs/station_pi.yaml")
+HW_CONFIG = os.environ.get("REEF_AI_HW_CONFIG", "configs/station_pi4.yaml")
 
 _hardware = pytest.mark.hardware
 

@@ -36,7 +36,7 @@ def main() -> None:
     ap.add_argument("--speaker-blocking", action="store_true",
                     help="with --speaker laptop, wait for each playback to finish")
     ap.add_argument("--config", type=Path, default=None,
-                    help="YAML config (e.g. configs/station_pi.yaml for real hardware)")
+                    help="YAML config (e.g. configs/station_pi4.yaml for real hardware)")
     args = ap.parse_args()
 
     if args.config is not None:

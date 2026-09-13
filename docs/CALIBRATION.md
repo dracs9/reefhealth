@@ -51,7 +51,7 @@ With a pistonphone or hydrophone calibrator emitting a known level `L_ref`
 (e.g. 250 Hz at 146 dB re 1 µPa):
 
 1. Fit the calibrator, set the operating preamp gain.
-2. `python scripts/hardware_selftest.py --config configs/station_pi.yaml` and
+2. `python scripts/hardware_selftest.py --config configs/station_pi4.yaml` and
    read the reported **rms dBFS**.
 3. Solve for the combined constant:
    `20·log10(full_scale_v) − system_gain_db − M = L_ref − dBFS_measured`.
@@ -142,7 +142,7 @@ Do not carry the 0.35 over as if it had been validated on this device.
 ## 5. Checking the current state
 
 ```bash
-python scripts/hardware_selftest.py --config configs/station_pi.yaml
+python scripts/hardware_selftest.py --config configs/station_pi4.yaml
 ```
 
 reports calibrated/uncalibrated for both chains in section 1, and the measured

@@ -12,9 +12,8 @@
 # BOM (docs/Hardware.md): Pi 4 · USB hydrophone · MAX98357A I2S amp ·
 # waterproof speaker · DS18B20 temperature probe · microSD.
 #
-# Differences from configs/station_pi.yaml (Pi 5): the hardware profile label,
-# and a small curated capture pool so the board does not need the 1.5 GB
-# tutorial dataset. Wiring and overlays are the same on both boards.
+# The capture pool is a small curated set so the board does not need the 1.5 GB
+# tutorial dataset.
 
 deployment_id: pi4-station-01
 site_name: CHANGE-ME            # real site name; ends up on every recording
@@ -38,9 +37,9 @@ assessor_backend: pipeline
 capture_pool_dir: datasets/seed_pool
 
 hardware:
-  # Written to deployments.hardware_profile, so Pi 4 and Pi 5 data stay
-  # distinguishable. Anything other than "mock" means a missing device raises
-  # instead of silently degrading to a simulation.
+  # Written to deployments.hardware_profile, so field data is never mislabelled
+  # as simulation. Anything other than "mock" means a missing device raises
+  # instead of silently degrading to a mock driver.
   profile: pi4-v1
 
   # Quiet gap between the end of playback and the post capture, so reverb and
@@ -94,6 +93,11 @@ hardware:
     # the Pi — the system default may be HDMI or the headphone jack.
     device: MAX98357A
     blocking: true              # required when amp_enable_pin is set
+    # MUST agree with /boot/firmware/config.txt about who drives the pin:
+    #   dtoverlay=max98357a,no-sdmode      -> amp_enable_pin: 17   (this process)
+    #   dtoverlay=max98357a,sdmode-pin=17  -> amp_enable_pin: null (the kernel)
+    # Both claiming it fails with 'GPIO busy'; neither claiming it leaves the
+    # amp permanently muted with no error at all.
     amp_enable_pin: 17          # BCM pin wired to the MAX98357A SD line
     amp_enable_active_high: true
     amp_warmup_s: 0.2
