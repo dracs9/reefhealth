@@ -109,7 +109,14 @@ def build_config(args: argparse.Namespace) -> PlatformConfig:
         "capture": {"baseline_seconds": baseline, "post_seconds": post},
         "hardware": {"settle_s": args.settle},
         "playback": {"default_duration_s": args.playback,
-                     "max_duration_s": args.playback},
+                     "max_duration_s": args.playback,
+                     # Unity instead of the policy's 0.5 and the 0.8 controller
+                     # clamp: +6 dB, which is the whole of what can be had without
+                     # pre-processing the audio. DEMO ONLY — configs/station_pi4.yaml
+                     # keeps max_volume 0.8, because emitted SPL is still unverified
+                     # and this projector may end up in water near animals.
+                     "default_volume": 1.0,
+                     "max_volume": 1.0},
         "thresholds": thresholds,
     })
 
@@ -190,7 +197,13 @@ def act2_cycle(station, cfg: PlatformConfig, args: argparse.Namespace) -> None:
     print(f"baseline {cfg.capture.baseline_seconds:.0f}s  ->  assess  ->  decide"
           f"  ->  {middle}"
           f"  ->  post {cfg.capture.post_seconds:.0f}s  ->  assess")
-    print(f"\n~{total:.0f}s of audio plus inference. {tail}\n")
+    print(f"\n~{total:.0f}s of audio plus inference. {tail}")
+    if not args.no_playback:
+        # Say this out loud: act 2 plays the clip as the station really would,
+        # unprocessed. scripts/play_reef.py is the tool for hearing one loud.
+        print("Playing at unity gain on the raw clip — the real pipeline, no")
+        print("normalisation. Reef audio is quiet by nature (~-38 dBFS RMS).")
+    print()
 
     t0 = time.perf_counter()
     out = station.runner.run_cycle(now_hour=args.hour)
