@@ -53,10 +53,24 @@ hardware:
     # since USB indices move when devices are re-enumerated at boot.
     device: USB
     channels: 1
-    sample_rate: 48000          # capture natively at the model's rate
+    # FALLBACK ONLY. A station cycle passes capture.sample_rate into the driver
+    # (recorder.py:63) and that argument wins; this value is used only when a
+    # caller passes none — which is what the selftest does. Keep the two equal,
+    # or the selftest validates a rate the station never captures at.
+    #
+    # Not "the model's rate": SurfPerch wants 32 kHz and the pipeline resamples
+    # to it (preprocessing/audio.py:111), so capturing at the device's own rate
+    # is lossless. Indices are computed on the native waveform, HF capped at
+    # 16 kHz regardless.
+    sample_rate: 48000
     gain_db: 0.0                # digital trim; set analog gain on the preamp
     capture_dir: null           # null -> artifacts/captures
-    subtype: PCM_24
+    # Match the ADC. This USB device reports FORMAT: S16_LE only
+    # (arecord -D hw:1,0 --dump-hw-params), so PCM_24 would store 16 bits of
+    # real resolution in 24-bit containers — 50% larger files on the SD card and
+    # a format that overstates the hardware. Re-check this after any hydrophone
+    # change; a 24-bit interface wants PCM_24 back.
+    subtype: PCM_16
     clip_threshold: 0.999
     silence_dbfs: -70.0
 
@@ -70,9 +84,11 @@ hardware:
 
   speaker:
     backend: i2s
-    # ALSA device for the MAX98357A. With dtoverlay=hifiberry-dac this is
-    # usually "snd_rpi_hifiberry_dac"; check the selftest output. Never leave
-    # this null on the Pi — the system default may be HDMI or the headphone jack.
+    # ALSA device for the MAX98357A. With dtoverlay=max98357a the card enumerates
+    # as "MAX98357A: bcm2835-i2s-HiFi"; with dtoverlay=hifiberry-dac it is
+    # "snd_rpi_hifiberry_dac" instead. Check the selftest device list and match
+    # whichever overlay is in /boot/firmware/config.txt. Never leave this null on
+    # the Pi — the system default may be HDMI or the headphone jack.
     device: MAX98357A
     blocking: true              # required when amp_enable_pin is set
     amp_enable_pin: 17          # BCM pin wired to the MAX98357A SD line
@@ -98,7 +114,9 @@ hardware:
 capture:
   baseline_seconds: 60.0
   post_seconds: 60.0
-  sample_rate: 32000
+  # THE RATE THE STATION ACTUALLY CAPTURES AT. Must match
+  # hardware.hydrophone.sample_rate above — see the note there.
+  sample_rate: 48000
 
 playback:
   max_volume: 0.8
