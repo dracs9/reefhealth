@@ -53,7 +53,7 @@ hardware:
     # since USB indices move when devices are re-enumerated at boot.
     device: USB
     channels: 1
-    sample_rate: 32000          # capture natively at the model's rate
+    sample_rate: 48000          # capture natively at the model's rate
     gain_db: 0.0                # digital trim; set analog gain on the preamp
     capture_dir: null           # null -> artifacts/captures
     subtype: PCM_24
