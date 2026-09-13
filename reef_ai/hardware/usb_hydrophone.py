@@ -42,16 +42,23 @@ from reef_ai.hardware.interfaces import CaptureMeta
 
 logger = logging.getLogger("reef_ai.hardware.usb_hydrophone")
 
-# Read size for the input stream. Small enough to notice an overflow promptly,
-# large enough not to spin the CPU on an embedded board.
-_BLOCK_FRAMES = 4096
+# Let PortAudio choose the block size. Do NOT pin this to a fixed value.
+#
+# Measured on a Pi 4 with a full-speed (USB 1.1) audio interface, which delivers
+# 1 ms isochronous packets: forcing 4096 frames makes PortAudio aggregate ~85 ms
+# of packets into a period the hardware cannot produce natively, so ALSA
+# rebuffers and delivers in bursts — blocks arrived up to 266 ms apart against an
+# 85 ms expectation and the ring overflowed on every capture. At 0 the period
+# matches what the device actually does (~8.7 ms, worst-case jitter ~17 ms) and
+# captures are clean. scripts/diagnose_capture.py reproduces the comparison.
+_BLOCKSIZE = 0
 
-# Frames read and thrown away before the recording proper starts. PortAudio
-# begins filling its ring buffer the moment the stream opens, so the first read
-# back in Python is routinely flagged as overflowed — on top of which a USB
-# preamp needs a moment to settle. These frames are discarded rather than
-# written, so an overflow here is not a gap in the recording; counting it as one
-# would report a fault on every capture and make the real flag meaningless.
+# Frames delivered and thrown away before the recording proper starts. PortAudio
+# begins filling its ring buffer the moment the stream opens, and a USB preamp
+# needs a moment to settle. These frames are discarded rather than written, so an
+# overflow here is not a gap in the recording; counting it as one would report a
+# fault on every capture and make the real flag meaningless. Counted in frames,
+# not callbacks, because with _BLOCKSIZE = 0 the block size is device-chosen.
 _PREROLL_FRAMES = 8192
 
 # Slack on top of the requested duration before a capture is called stalled.
@@ -201,7 +208,7 @@ class UsbHydrophone:
                 channels=self.cfg.channels,
                 dtype="float32",
                 device=self.cfg.device,
-                blocksize=_BLOCK_FRAMES,
+                blocksize=_BLOCKSIZE,
                 # A generous ring buffer. The default is the smallest ALSA will
                 # grant, which leaves no slack when the USB bus is shared.
                 latency="high",
