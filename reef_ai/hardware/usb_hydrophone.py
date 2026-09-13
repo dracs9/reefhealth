@@ -24,6 +24,7 @@ imports on a machine with no audio backend.
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional, Union
@@ -52,6 +53,9 @@ _BLOCK_FRAMES = 4096
 # written, so an overflow here is not a gap in the recording; counting it as one
 # would report a fault on every capture and make the real flag meaningless.
 _PREROLL_FRAMES = 8192
+
+# Slack on top of the requested duration before a capture is called stalled.
+_STALL_GRACE_S = 5.0
 
 
 class UsbHydrophone:
@@ -159,11 +163,38 @@ class UsbHydrophone:
             ) from exc
 
     def _record(self, seconds: float, rate: int) -> tuple[np.ndarray, int]:
-        """Record via an InputStream so overflow flags can be counted."""
+        """Record via a callback InputStream, counting PortAudio overflow flags.
+
+        The capture runs in PortAudio's own thread rather than a Python
+        ``stream.read()`` loop. A read loop puts the interpreter on the critical
+        path — every block waits on the GIL and a CFFI round trip — and on a Pi 4
+        with a USB interface that intermittently loses the race with the device,
+        producing mid-recording gaps. The callback only copies a buffer and
+        appends it, so the only work between blocks is a memcpy.
+        """
         target = int(round(seconds * rate))
         blocks: list[np.ndarray] = []
-        dropped = 0
-        collected = 0
+        state = {"collected": 0, "dropped": 0, "preroll": _PREROLL_FRAMES}
+        done = threading.Event()
+
+        def on_audio(indata, frames, _time, status) -> None:
+            # Pre-roll: swallowed, and its overflows with it (see _PREROLL_FRAMES).
+            if state["preroll"] > 0:
+                state["preroll"] -= frames
+                return
+            if status.input_overflow:
+                # PortAudio does not say how many frames were lost; count the
+                # block conservatively so the loss is never reported as zero.
+                state["dropped"] += frames
+            remaining = target - state["collected"]
+            if remaining > 0:
+                # .copy() is required: indata is a view on a buffer PortAudio
+                # reuses for the next block.
+                blocks.append(np.asarray(indata[:remaining], dtype="float32").copy())
+                state["collected"] += min(frames, remaining)
+            if state["collected"] >= target:
+                raise self._sd.CallbackStop
+
         try:
             with self._sd.InputStream(
                 samplerate=rate,
@@ -172,25 +203,20 @@ class UsbHydrophone:
                 device=self.cfg.device,
                 blocksize=_BLOCK_FRAMES,
                 # A generous ring buffer. The default is the smallest ALSA will
-                # grant, which a Python-side read loop on an embedded board
-                # cannot keep up with once the USB bus is shared.
+                # grant, which leaves no slack when the USB bus is shared.
                 latency="high",
-            ) as stream:
-                pre = 0
-                while pre < _PREROLL_FRAMES:
-                    chunk = min(_BLOCK_FRAMES, _PREROLL_FRAMES - pre)
-                    stream.read(chunk)
-                    pre += chunk
-                while collected < target:
-                    want = min(_BLOCK_FRAMES, target - collected)
-                    block, overflowed = stream.read(want)
-                    if overflowed:
-                        # PortAudio does not say how many frames were lost; count
-                        # the block conservatively so the loss is never reported
-                        # as zero.
-                        dropped += want
-                    blocks.append(np.asarray(block, dtype="float32"))
-                    collected += want
+                callback=on_audio,
+                finished_callback=done.set,
+            ):
+                # Bounded wait: a device that stops delivering must raise, not
+                # hang a field station forever.
+                budget = seconds + _PREROLL_FRAMES / float(rate) + _STALL_GRACE_S
+                if not done.wait(timeout=budget):
+                    raise HardwareError(
+                        f"UsbHydrophone: {self.device_name!r} delivered "
+                        f"{state['collected']}/{target} frames in {budget:.1f}s "
+                        "then stalled"
+                    )
         except HardwareError:
             raise
         except Exception as exc:
@@ -200,7 +226,7 @@ class UsbHydrophone:
 
         if not blocks:
             raise HardwareError(f"UsbHydrophone: no audio read from {self.device_name!r}")
-        return np.concatenate(blocks, axis=0), dropped
+        return np.concatenate(blocks, axis=0), int(state["dropped"])
 
     def _apply_gain(self, audio: np.ndarray) -> np.ndarray:
         if not self.cfg.gain_db:
