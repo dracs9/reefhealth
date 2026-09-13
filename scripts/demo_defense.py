@@ -21,8 +21,14 @@ avoid.
 
 Run order on the day::
 
-    python scripts/demo_defense.py --warmup      # BEFORE the jury arrives
+    python scripts/demo_defense.py --warmup      # BEFORE the jury: file cache
     python scripts/demo_defense.py               # the demo itself
+
+TensorFlow loads per *process*, so ``--warmup`` cannot pre-load the model for a
+later run — it only warms the page cache (a ~60 s graph build becomes ~35 s). The
+demo pays that reduced cost in **act 1**, deliberately, so that act 2 runs
+uninterrupted rather than stalling for half a minute immediately after promising
+the jury a soundscape.
 
 Rehearse with ``--no-pause`` and time it. If the amplifier fails on the day,
 ``--no-playback`` degrades act 2 to capture-and-assess rather than dying.
@@ -127,25 +133,44 @@ def act1_device(station, args: argparse.Namespace) -> None:
     # on UsbHydrophone. The probe file is deliberately NOT deleted: a mock driver
     # returns pre-existing clips straight out of the dataset pool, and unlinking
     # one would destroy source data.
-    hydrophone.capture(max(_MIN_CAPTURE_S, args.probe), station.recorder.sample_rate)
+    path = hydrophone.capture(max(_MIN_CAPTURE_S, args.probe),
+                              station.recorder.sample_rate)
     meta = hydrophone.last_capture()
     elapsed = time.perf_counter() - t0
 
     if meta is None:
+        # A driver that reports no provenance (not UsbHydrophone) still has to
+        # fall through to the model preload below, or act 2 pays for it.
         print(f"   (driver reports no capture metadata; {elapsed:.1f}s elapsed)")
-        return
-
-    print(f"\n   device          : {meta.device}")
-    print(f"   peak / rms      : {meta.peak_dbfs:.1f} / {meta.rms_dbfs:.1f} dBFS")
-    print(f"   clipped samples : {meta.clipped_fraction * 100:.3f}%")
-    print(f"   dropped frames  : {meta.dropped_frames}")
-    print(f"   calibrated      : {meta.calibrated}  "
-          f"(SPL {'available' if meta.spl_db_re_1upa is not None else 'unavailable'})")
-    print(f"   wall clock      : {elapsed:.1f}s")
+    else:
+        print(f"\n   device          : {meta.device}")
+        print(f"   peak / rms      : {meta.peak_dbfs:.1f} / {meta.rms_dbfs:.1f} dBFS")
+        print(f"   clipped samples : {meta.clipped_fraction * 100:.3f}%")
+        print(f"   dropped frames  : {meta.dropped_frames}")
+        print(f"   calibrated      : {meta.calibrated}  "
+              f"(SPL {'available' if meta.spl_db_re_1upa is not None else 'unavailable'})")
+        print(f"   wall clock      : {elapsed:.1f}s")
     print("\nThe driver measures its own data quality — clipping, dropped frames,")
     print("calibration state — and records all of it per recording. A corrupt")
     print("capture is visible in the database, not inferred later from indices")
     print("it has already skewed.")
+
+    # Load the model HERE, not in act 2. The SurfPerch graph costs ~35 s on a
+    # Pi 4 and TensorFlow is loaded per *process*, so a separate --warmup run
+    # cannot pay this down — it only warms the OS file cache. Paying it here,
+    # narrated, keeps act 2 flowing continuously instead of stalling for half a
+    # minute right after promising the jury a soundscape.
+    print("\nLoading the health model (SurfPerch graph, one-time per process) ...")
+    t0 = time.perf_counter()
+    est = station.assessor.assess(path)
+    cold = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    station.assessor.assess(path)
+    warm = time.perf_counter() - t0
+    print(f"   model           : {est.model_version}")
+    print(f"   validated       : {est.is_validated}")
+    print(f"   load + first    : {cold:.1f}s   (paid once, now)")
+    print(f"   per capture     : {warm:.1f}s   (the number that decides the duty cycle)")
 
 
 def act2_cycle(station, cfg: PlatformConfig, args: argparse.Namespace) -> None:
@@ -233,10 +258,18 @@ def act4_guard() -> None:
 
 
 def warmup(station, args: argparse.Namespace) -> int:
-    """Load TensorFlow + SurfPerch now, so the cost is not paid on stage."""
-    section("WARMUP — loading the model before the jury arrives")
-    print("The first assess() builds the SurfPerch graph. Doing it now keeps it")
-    print("out of act 2.\n")
+    """Warm the OS file cache and report what a model load actually costs.
+
+    This cannot pre-load the model for a *later* run: TensorFlow is loaded per
+    process. What it buys is the SurfPerch files sitting in the page cache, which
+    on a Pi 4 takes the graph build from ~60 s to ~35 s. The demo run pays that
+    reduced cost inside act 1, by design.
+    """
+    section("WARMUP — warming the OS file cache")
+    print("TensorFlow loads per PROCESS, so this cannot pre-load the model for a")
+    print("later run. What it buys: the SurfPerch files land in the page cache,")
+    print("which on a Pi 4 cuts the graph build from ~60s to ~35s. The demo pays")
+    print("that reduced cost inside act 1, where you are still talking.\n")
     t0 = time.perf_counter()
     path = station.recorder.hydrophone.capture(max(_MIN_CAPTURE_S, args.probe),
                                                station.recorder.sample_rate)
@@ -247,7 +280,8 @@ def warmup(station, args: argparse.Namespace) -> int:
     t0 = time.perf_counter()
     station.assessor.assess(path)
     print(f"   warm       : {time.perf_counter() - t0:.1f}s  <- the per-capture cost")
-    print("\nWarm. Leave this process's work in place and run the demo itself.")
+    print("\nFile cache warm. The demo run will still build the graph once, in")
+    print("act 1 — that is by design, not a regression.")
     return 0
 
 
@@ -269,7 +303,7 @@ def main() -> int:
     ap.add_argument("--hour", type=int, default=6,
                     help="local hour passed to the policy (deterministic)")
     ap.add_argument("--warmup", action="store_true",
-                    help="preload the model and exit; run this before the jury")
+                    help="warm the OS file cache and report the model load cost, then exit")
     ap.add_argument("--no-playback", action="store_true",
                     help="fallback: force the reef ineligible so act 2 stays silent")
     ap.add_argument("--no-pause", action="store_true",
