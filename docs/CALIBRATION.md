@@ -158,3 +158,66 @@ ORDER BY id DESC LIMIT 5;
 ```
 
 `calibrated = 0` with a NULL SPL is the honest uncalibrated state, not a bug.
+
+---
+
+## 6. Operating without calibration
+
+Sometimes neither §2 nor §3 is available: no calibrator, no calibrated reference
+hydrophone, an unbranded transducer with no datasheet. That is a normal state
+for a field build, and it is **not** a reason to invent constants. Leave all five
+keys `null`, leave the two selftest WARNs standing, and adopt the discipline
+below — the station then produces data that is honest and internally comparable,
+just not absolute.
+
+### 6.1 What stays valid
+
+Everything the health path actually consumes. Embeddings, `biophony_fraction`,
+`acoustic_richness` and `boat_noise_fraction` are ratios or learned features, so
+a fixed unknown gain cancels out. A before/after playback comparison within one
+deployment is valid, because both captures went through the same unknown chain.
+
+### 6.2 What must never be reported
+
+Any absolute figure, and any comparison across devices or deployments. In
+particular: never describe a dBFS number as "SPL", "dB", or "loudness" in a
+report or figure axis — label it `dBFS (uncalibrated, device-relative)`. The
+database already enforces this by storing `spl_db_re_1upa = NULL`; the
+discipline has to hold in the prose and plots too.
+
+### 6.3 Fixed-gain discipline (the substitute for calibration)
+
+Absolute levels are unknown, but *stability* is achievable and is what makes a
+deployment internally comparable:
+
+1. Set the analog preamp to a marked, physically fixed position. Tape it.
+2. Keep `hydrophone.gain_db: 0.0`. Do all level-setting in analog, once.
+3. Record the position in the deployment notes alongside `hardware_profile`.
+4. If any of it changes — preamp, cable, interface, transducer — treat the data
+   either side of the change as two different devices, because it is.
+
+### 6.4 Drift check (do this instead of a calibration check)
+
+Without a reference you cannot verify accuracy, but you can verify that the
+chain has not moved:
+
+1. Fix a repeatable geometry — the projector a measured distance from the
+   hydrophone, ideally in the same tank or container each time.
+2. Emit a fixed tone at a fixed `volume` (the selftest's 1 kHz tone at 0.2 is
+   fine) and record the resulting **rms dBFS**.
+3. Log it. Repeat before each deployment.
+
+A stable number means the chain is unchanged. A shift of more than a dB or two,
+with the geometry genuinely unchanged, means something moved — a connector, the
+preamp, the transducer — and the data either side is not comparable. This
+detects the failure mode §2.3 warns about, without any reference equipment.
+
+### 6.5 Playback safety when the projector is uncalibrated
+
+`playback.max_spl_db` cannot be enforced (§3), so the only live control is
+`playback.max_volume`, a digital gain. Emitted sound pressure is genuinely
+unknown: the same digital gain through a different amplifier, transducer or
+supply voltage produces a different level, possibly by tens of dB. Choose the
+operating volume from in-water listening and whatever your permit or ethics
+approval requires, set `max_volume` to that, and record in the deployment notes
+that the limit is digital and unverified.

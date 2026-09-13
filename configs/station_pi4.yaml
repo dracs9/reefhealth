@@ -78,6 +78,9 @@ hardware:
     # While these are null, levels are device-relative dBFS, every recording is
     # stored with calibrated=0, and spl_db_re_1upa stays NULL. Do NOT invent
     # values to make the column populate. See docs/CALIBRATION.md.
+    # No calibration equipment on this build: these stay null. Follow the
+    # fixed-gain and drift-check discipline in CALIBRATION.md section 6 so the
+    # deployment is at least internally comparable.
     sensitivity_db_re_1v_per_upa: null   # e.g. -180.0 from the hydrophone datasheet
     system_gain_db: 0.0                  # analog preamp gain ahead of the ADC
     full_scale_v: null                   # ADC full-scale in volts (peak)
