@@ -45,6 +45,14 @@ logger = logging.getLogger("reef_ai.hardware.usb_hydrophone")
 # large enough not to spin the CPU on an embedded board.
 _BLOCK_FRAMES = 4096
 
+# Frames read and thrown away before the recording proper starts. PortAudio
+# begins filling its ring buffer the moment the stream opens, so the first read
+# back in Python is routinely flagged as overflowed — on top of which a USB
+# preamp needs a moment to settle. These frames are discarded rather than
+# written, so an overflow here is not a gap in the recording; counting it as one
+# would report a fault on every capture and make the real flag meaningless.
+_PREROLL_FRAMES = 8192
+
 
 class UsbHydrophone:
     """Record from a named/indexed USB capture device.
@@ -163,7 +171,16 @@ class UsbHydrophone:
                 dtype="float32",
                 device=self.cfg.device,
                 blocksize=_BLOCK_FRAMES,
+                # A generous ring buffer. The default is the smallest ALSA will
+                # grant, which a Python-side read loop on an embedded board
+                # cannot keep up with once the USB bus is shared.
+                latency="high",
             ) as stream:
+                pre = 0
+                while pre < _PREROLL_FRAMES:
+                    chunk = min(_BLOCK_FRAMES, _PREROLL_FRAMES - pre)
+                    stream.read(chunk)
+                    pre += chunk
                 while collected < target:
                     want = min(_BLOCK_FRAMES, target - collected)
                     block, overflowed = stream.read(want)
