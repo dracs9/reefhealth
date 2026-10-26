@@ -69,6 +69,22 @@ class SiteIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=2000)
 
 
+class SitePatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    description: Optional[str] = Field(default=None, max_length=2000)
+
+
+class ModelStats(BaseModel):
+    """Health-score summary for ONE model. Fast and Full are never averaged together."""
+
+    n: int
+    mean: float
+    latest: float
+    recent: list[float]                       # oldest → newest, at most 12
+
+
 class SiteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -79,8 +95,48 @@ class SiteOut(BaseModel):
     description: Optional[str]
     created_at: datetime
     n_recordings: int = 0
-    mean_health_score: Optional[float] = None
-    latest_health_score: Optional[float] = None
+    stats: dict[str, ModelStats] = {}         # keyed by model: "fast" / "full"
+
+
+TrendMetric = Literal["health_score", "aci", "hf_energy_ratio", "lf_noise_dbfs",
+                      "spectral_entropy", "boat_noise_fraction"]
+
+
+class TrendPoint(BaseModel):
+    analysis_id: str
+    t: datetime
+    t_source: Literal["recorded_at", "created_at"]
+    value: float
+    predicted_class: str
+    filename: str
+    in_domain: Optional[bool] = None          # Full model only
+
+
+class MonthlyCounts(BaseModel):
+    month: str                                # YYYY-MM
+    Healthy: int = 0
+    Restored: int = 0
+    Degraded: int = 0
+
+
+class TrendsOut(BaseModel):
+    site_id: str
+    metric: TrendMetric
+    model: ModelName
+    points: list[TrendPoint]
+    monthly: list[MonthlyCounts]
+
+
+class CompareSeries(BaseModel):
+    site_id: str
+    name: str
+    points: list[TrendPoint]
+
+
+class CompareOut(BaseModel):
+    metric: TrendMetric
+    model: ModelName
+    series: list[CompareSeries]
 
 
 # --- uploads / analyses ---------------------------------------------------

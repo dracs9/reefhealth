@@ -50,7 +50,9 @@ def test_upload_and_analyse_end_to_end(client, outbox, reef_wav):
     assert client.get(audio_url.replace("http://testserver", "")).status_code == 200
 
     sites = client.get("/sites", headers=auth(s)).json()
-    assert sites[0]["n_recordings"] == 1 and sites[0]["latest_health_score"] == a["health_score"]
+    assert sites[0]["n_recordings"] == 1
+    assert sites[0]["stats"]["fast"]["latest"] == a["health_score"]
+    assert "full" not in sites[0]["stats"]
 
     assert client.delete(f"/analyses/{a['id']}", headers=auth(s)).status_code == 204
     assert client.get(f"/analyses/{a['id']}", headers=auth(s)).status_code == 404

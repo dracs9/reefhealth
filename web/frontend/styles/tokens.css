@@ -30,11 +30,15 @@
   --noisy: #d0544b;
   --noisy-soft: #fbe9e7;
 
-  /* Trend lines per site */
+  /* Trend lines per site, assigned in this fixed order (never cycled).
+     The spec's #22B5E3 / #5B7385 / #8E6BBF failed validate_palette.js (gray chroma,
+     violet≈gray, cyan < 3:1), so slots 2–4 are re-stepped. Passes all checks:
+     CVD ΔE ≥ 12.9, normal-vision ΔE ≥ 17.4, contrast ≥ 3:1. Green and amber are
+     avoided so a site line never reads as a reef-condition class. */
   --series-1: #1478b8;
-  --series-2: #22b5e3;
-  --series-3: #5b7385;
-  --series-4: #8e6bbf;
+  --series-2: #d0602a;
+  --series-3: #7a55c9;
+  --series-4: #c24a80;
 
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
 }

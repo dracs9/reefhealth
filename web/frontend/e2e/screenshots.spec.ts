@@ -42,12 +42,35 @@ test("landing, auth pages and methodology render", async ({ page }) => {
   await shot(page, "05-dev-ui");
 });
 
-test("full-model report (seeded demo account)", async ({ page }) => {
+async function loginDemo(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill("demo@example.org");
   await page.getByLabel("Password").fill("reefdemo2026");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/app");
+}
+
+test("sites list, compare and site trends (seeded demo account)", async ({ page }) => {
+  await loginDemo(page);
+  await page.goto("/app/sites");
+  await expect(page.getByRole("heading", { name: "Compare sites" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Last \d+ Health Scores/ }).first()).toBeVisible();
+  await page.waitForTimeout(300);
+  await shot(page, "11-sites");
+
+  await page.getByRole("link", { name: /Spermonde/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Health Score over time" })).toBeVisible();
+  await expect(page.locator(".recharts-line-curve").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Condition by month" })).toBeVisible();
+  await page.getByRole("radio", { name: "LF noise" }).click();
+  await expect(page.getByText("Low-frequency noise (<500 Hz)")).toBeVisible();
+  await expect(page.locator(".leaflet-container")).toBeVisible();
+  await page.waitForTimeout(800); // map tiles
+  await shot(page, "12-site-detail");
+});
+
+test("full-model report (seeded demo account)", async ({ page }) => {
+  await loginDemo(page);
   await expect(page.getByText("Recent analyses")).toBeVisible();
   const fullRow = page.locator("tr", { hasText: "Full ·" }).first();
   test.skip((await fullRow.count()) === 0, "no Full-model analysis in the demo account");

@@ -19,6 +19,14 @@ export interface Session {
   user: User;
 }
 
+/** Health-score summary for one model. Fast and Full are never averaged together. */
+export interface ModelStats {
+  n: number;
+  mean: number;
+  latest: number;
+  recent: number[];
+}
+
 export interface Site {
   id: string;
   name: string;
@@ -27,8 +35,46 @@ export interface Site {
   description: string | null;
   created_at: string;
   n_recordings: number;
-  mean_health_score: number | null;
-  latest_health_score: number | null;
+  stats: Partial<Record<ModelId, ModelStats>>;
+}
+
+export type TrendMetric =
+  | "health_score"
+  | "aci"
+  | "hf_energy_ratio"
+  | "lf_noise_dbfs"
+  | "spectral_entropy"
+  | "boat_noise_fraction";
+
+export interface TrendPoint {
+  analysis_id: string;
+  t: string;
+  t_source: "recorded_at" | "created_at";
+  value: number;
+  predicted_class: ReefClass;
+  filename: string;
+  in_domain: boolean | null;
+}
+
+export interface MonthlyCounts {
+  month: string;
+  Healthy: number;
+  Restored: number;
+  Degraded: number;
+}
+
+export interface Trends {
+  site_id: string;
+  metric: TrendMetric;
+  model: ModelId;
+  points: TrendPoint[];
+  monthly: MonthlyCounts[];
+}
+
+export interface Compare {
+  metric: TrendMetric;
+  model: ModelId;
+  series: { site_id: string; name: string; points: TrendPoint[] }[];
 }
 
 export interface ModelInfo {

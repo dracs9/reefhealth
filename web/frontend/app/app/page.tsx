@@ -6,7 +6,9 @@ import { AudioLines, Plus } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, LinkButton } from "@/components/ui/Button";
-import { Alert, Card, CardHeader, ClassBadge, EmptyState, Skeleton, Table, Td, Th } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardHeader, ClassBadge, EmptyState, Skeleton, Table, Td, Th } from "@/components/ui/primitives";
+import { headlineModel } from "@/components/sites/metrics";
+import { Sparkline } from "@/components/sites/Sparkline";
 import { StatusBadge } from "@/components/report/StatusBadge";
 import { api, ApiError } from "@/lib/api";
 import { fmtDate, fmtNumber } from "@/lib/format";
@@ -58,7 +60,7 @@ function Overview() {
       ),
     [analyses.data, q],
   );
-  const scoredSites = (sites.data ?? []).filter((s) => s.mean_health_score !== null);
+  const scoredSites = (sites.data ?? []).filter((s) => headlineModel(s) !== null);
 
   if (analyses.isLoading) {
     return (
@@ -116,19 +118,31 @@ function Overview() {
             Average Health Score by site
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {scoredSites.map((s) => (
-              <Card key={s.id} className="p-5">
-                <p className="truncate text-sm font-medium">{s.name}</p>
-                <p className="num mt-2 text-[28px] font-medium leading-none">
-                  {fmtNumber(s.mean_health_score, 0)}
-                  <span className="ml-1 text-sm font-normal text-text-faint">/100</span>
-                </p>
-                <p className="mt-2 text-xs text-text-muted">
-                  {s.n_recordings} recording{s.n_recordings === 1 ? "" : "s"} · latest{" "}
-                  <span className="num">{fmtNumber(s.latest_health_score, 0)}</span>
-                </p>
-              </Card>
-            ))}
+            {scoredSites.map((s) => {
+              // One model per card: Fast and Full scores are never averaged together.
+              const m = headlineModel(s)!;
+              const st = s.stats[m]!;
+              return (
+                <Link key={s.id} href={`/app/sites/${s.id}`} className="block">
+                  <Card className="p-5 transition-colors duration-150 hover:bg-bg-subtle">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-medium">{s.name}</p>
+                      <Badge tone={m === "fast" ? "neutral" : "primary"}>{m === "fast" ? "Fast" : "Full"}</Badge>
+                    </div>
+                    <div className="mt-2 flex items-end justify-between gap-3">
+                      <p className="num text-[28px] font-medium leading-none">
+                        {fmtNumber(st.mean, 0)}
+                        <span className="ml-1 text-sm font-normal text-text-faint">/100</span>
+                      </p>
+                      <Sparkline values={st.recent} />
+                    </div>
+                    <p className="mt-2 text-xs text-text-muted">
+                      {st.n} analysis{st.n === 1 ? "" : "es"} · latest <span className="num">{fmtNumber(st.latest, 0)}</span>
+                    </p>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

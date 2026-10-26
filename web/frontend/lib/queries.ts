@@ -2,7 +2,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Analysis, AnalysisSummary, ModelInfo, Page, Site } from "./types";
+import type {
+  Analysis,
+  AnalysisSummary,
+  Compare,
+  ModelId,
+  ModelInfo,
+  Page,
+  Site,
+  TrendMetric,
+  Trends,
+} from "./types";
 
 export const keys = {
   analyses: (siteId?: string) => ["analyses", siteId ?? "all"] as const,
@@ -37,6 +47,31 @@ export function useAnalysis(id: string) {
 
 export function useSites() {
   return useQuery({ queryKey: keys.sites, queryFn: () => api<Site[]>("/sites") });
+}
+
+export function useSite(id: string) {
+  return useQuery({ queryKey: [...keys.sites, id], queryFn: () => api<Site>(`/sites/${id}`) });
+}
+
+function rangeQuery(from?: string) {
+  return from ? `&from=${encodeURIComponent(from)}` : "";
+}
+
+export function useTrends(siteId: string, metric: TrendMetric, model: ModelId, from?: string) {
+  return useQuery({
+    queryKey: ["trends", siteId, metric, model, from ?? "all"],
+    queryFn: () => api<Trends>(`/sites/${siteId}/trends?metric=${metric}&model=${model}${rangeQuery(from)}`),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useCompare(ids: string[], metric: TrendMetric, model: ModelId) {
+  return useQuery({
+    queryKey: ["compare", ids.join(","), metric, model],
+    queryFn: () => api<Compare>(`/sites/compare?ids=${ids.join(",")}&metric=${metric}&model=${model}`),
+    enabled: ids.length > 0,
+    placeholderData: (prev) => prev,
+  });
 }
 
 export function useModels() {
