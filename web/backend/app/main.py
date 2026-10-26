@@ -18,7 +18,7 @@ from sqlalchemy import text
 from app.auth.ratelimit import limiter
 from app.auth.router import router as auth_router
 from app.db.session import get_engine
-from app.routers import analyses, me, models, sites, uploads
+from app.routers import analyses, me, models, public, sites, uploads
 from app.settings import get_settings
 
 logging.basicConfig(level=logging.INFO)
@@ -59,7 +59,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth_router, me.router, sites.router, uploads.router, analyses.router, models.router):
+for r in (auth_router, me.router, sites.router, uploads.router, analyses.router, models.router,
+          public.router):
     app.include_router(r)
 
 

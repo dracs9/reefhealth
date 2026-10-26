@@ -17,6 +17,8 @@ celery[redis]
 redis
 boto3
 pillow
+weasyprint          # PDF export; needs Pango (in the Docker image; GTK runtime on Windows)
+jinja2
 # tests (make test runs inside the backend container)
 pytest
 httpx

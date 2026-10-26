@@ -177,6 +177,33 @@ export interface Analysis {
   site_name: string | null;
   segments: SegmentResult[];
   reference_ranges: ReferenceRanges;
+  share_url: string | null;
+}
+
+/** What the report body needs; shared by the owner view and public links. */
+export type ReportData = Pick<
+  Analysis,
+  | "model"
+  | "model_version"
+  | "validated"
+  | "predicted_class"
+  | "probabilities"
+  | "health_score"
+  | "indicators"
+  | "band_energy"
+  | "soundscape"
+  | "domain_check"
+  | "spectrogram_meta"
+  | "finished_at"
+  | "segments"
+  | "reference_ranges"
+  | "site_name"
+>;
+
+/** A shared report: no owner, coordinates, notes or internal ids. */
+export interface PublicReport extends ReportData {
+  status: Status;
+  recording: Omit<Recording, "id" | "site_id" | "notes">;
 }
 
 export interface AnalysisSummary {

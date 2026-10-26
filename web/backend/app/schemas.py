@@ -241,6 +241,63 @@ class AnalysisOut(BaseModel):
     site_name: Optional[str] = None
     segments: list[SegmentOut] = []
     reference_ranges: dict[str, Any] = {}
+    share_url: Optional[str] = None           # set while a public link is active
+
+
+class ShareOut(BaseModel):
+    token: str
+    url: str
+
+
+class PublicRecordingOut(BaseModel):
+    """What a public link reveals about the recording: no id, notes or object keys."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    filename: str
+    size_bytes: Optional[int]
+    duration_s: Optional[float]
+    sample_rate: Optional[int]
+    recorded_at: Optional[datetime]
+    depth_m: Optional[float]
+    hydrophone: Optional[str]
+
+
+class PublicReportOut(BaseModel):
+    """A shared report. No owner, coordinates, notes or internal ids."""
+
+    status: str
+    model: str
+    model_version: Optional[str]
+    validated: Optional[bool]
+    predicted_class: Optional[str]
+    probabilities: Optional[dict[str, float]]
+    health_score: Optional[float]
+    indicators: Optional[dict[str, Any]]
+    band_energy: Optional[dict[str, Any]]
+    soundscape: Optional[dict[str, Any]]
+    domain_check: Optional[dict[str, Any]]
+    spectrogram_meta: Optional[dict[str, Any]]
+    finished_at: Optional[datetime]
+    recording: PublicRecordingOut
+    site_name: Optional[str] = None
+    segments: list[SegmentOut] = []
+    reference_ranges: dict[str, Any] = {}
+
+
+# --- account ----------------------------------------------------------------
+class MePatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    organization: Optional[str] = Field(default=None, max_length=200)
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=256)
+
+
+class DeleteAccountIn(BaseModel):
+    password: str
 
 
 class AnalysisPage(BaseModel):

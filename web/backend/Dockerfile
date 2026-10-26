@@ -6,7 +6,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     PYTHONPATH=/repo:/repo/web/backend \
     TF_CPP_MIN_LOG_LEVEL=3
 
+# libsndfile: audio decoding. Pango/HarfBuzz + fonts: WeasyPrint PDF export.
 RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 \
+      libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-inter fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Runtime deps of the reefhealth/reef_ai code paths the web app uses. The repo's

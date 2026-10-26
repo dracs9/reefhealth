@@ -101,6 +101,22 @@ export async function apiBlobUrl(path: string): Promise<string> {
   return URL.createObjectURL(await res.blob());
 }
 
+/** Fetch an authenticated file and save it, using the server's filename when given. */
+export async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  const res = await request(path, {}, true);
+  if (!res.ok) throw await toError(res);
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** Browser upload (S3 presigned POST or the local fallback) with progress. */
 export function uploadWithProgress(
   url: string,

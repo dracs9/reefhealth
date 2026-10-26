@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import csv
+import io
 import json
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -25,7 +28,9 @@ from app.schemas import (
     RecordingOut,
     SampleAnalysisIn,
     SegmentOut,
+    ShareOut,
 )
+from app.reports.pdf import PdfUnavailable, render_pdf
 from app.settings import get_settings
 from app.storage.base import get_storage
 from app.worker.tasks import enqueue
@@ -101,7 +106,22 @@ def _out(a: Analysis) -> AnalysisOut:
         site_name=rec.site.name if rec.site else None,
         segments=[SegmentOut.model_validate(s) for s in a.segments],
         reference_ranges=reference_ranges() if a.status == "done" else {},
+        share_url=share_url(a.share_token) if a.share_token else None,
     )
+
+
+def share_url(token: str) -> str:
+    return f"{get_settings().frontend_origin}/r/{token}"
+
+
+def _download_name(a: Analysis, ext: str) -> str:
+    stem = a.recording.filename.rsplit(".", 1)[0][:80] or "report"
+    return f"{stem}-marine-ai.{ext}"
+
+
+def _done(a: Analysis) -> None:
+    if a.status != "done":
+        raise HTTPException(status_code=409, detail="The analysis hasn't finished yet.")
 
 
 @router.post("", status_code=201)
@@ -179,6 +199,71 @@ def get_audio_url(analysis_id: str, user: User = Depends(current_user),
     """A short-lived signed URL for the audio player (``<audio>`` can't send a bearer token)."""
     a = get_owned(db, Analysis, analysis_id, user)
     return {"url": get_storage().presigned_get(a.recording.object_key, 3600), "expires_in": 3600}
+
+
+@router.get("/{analysis_id}/segments.csv")
+def segments_csv(analysis_id: str, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> StreamingResponse:
+    """Per-segment results. One row per 5-s segment; model status travels in each row."""
+    a = get_owned(db, Analysis, analysis_id, user)
+    _done(a)
+    ind_keys = sorted({k for s in a.segments for k, v in s.indicators.items()
+                       if k != "bands" and not isinstance(v, (dict, str))})
+    band_keys = [b for b in ("20–100 Hz", "100–500 Hz", "0.5–2 kHz", "2–5 kHz", "5–10 kHz", "10–20 kHz")
+                 if any(b in (s.indicators.get("bands") or {}) for s in a.segments)]
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["index", "start_s", "end_s", "predicted_class", "p_healthy", "p_restored",
+                "p_degraded", "health_score", *ind_keys,
+                *[f"band_dbfs_{b.replace(' ', '').replace('–', '_')}" for b in band_keys],
+                "model", "model_version", "validated"])
+    for sg in a.segments:
+        bands = sg.indicators.get("bands") or {}
+        w.writerow([sg.index, f"{sg.start_s:.2f}", f"{sg.start_s + 5:.2f}", sg.predicted_class,
+                    *(f"{sg.probabilities.get(c, 0):.6f}" for c in ("Healthy", "Restored", "Degraded")),
+                    f"{sg.health_score:.3f}",
+                    *("" if sg.indicators.get(k) is None else sg.indicators[k] for k in ind_keys),
+                    *("" if bands.get(b) is None else f"{bands[b]:.3f}" for b in band_keys),
+                    a.model, a.model_version, str(bool(a.validated)).lower()])
+    name = _download_name(a, "csv")
+    return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/{analysis_id}/report.pdf")
+def report_pdf(analysis_id: str, user: User = Depends(current_user),
+               db: Session = Depends(get_db)) -> Response:
+    a = get_owned(db, Analysis, analysis_id, user)
+    _done(a)
+    png = get_storage().get_bytes(a.spectrogram_key) if a.spectrogram_key else None
+    try:
+        pdf = render_pdf(_out(a).model_dump(), png,
+                         share_url(a.share_token) if a.share_token else None)
+    except PdfUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{_download_name(a, "pdf")}"'})
+
+
+@router.post("/{analysis_id}/share", response_model=ShareOut)
+def create_share(analysis_id: str, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> ShareOut:
+    """Create (or return the existing) public read-only link."""
+    a = get_owned(db, Analysis, analysis_id, user)
+    _done(a)
+    if not a.share_token:
+        a.share_token = secrets.token_urlsafe(24)
+        db.commit()
+    return ShareOut(token=a.share_token, url=share_url(a.share_token))
+
+
+@router.delete("/{analysis_id}/share", status_code=204)
+def revoke_share(analysis_id: str, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)) -> Response:
+    a = get_owned(db, Analysis, analysis_id, user)
+    a.share_token = None
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.delete("/{analysis_id}", status_code=204)

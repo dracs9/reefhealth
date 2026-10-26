@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marine AI report · {{ rec.filename }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 14mm 18mm;
+    @bottom-left { content: "Marine AI · {{ rec.filename }}"; font: 8pt "Inter", "DejaVu Sans", sans-serif; color: #8ca0ae; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Inter", "DejaVu Sans", sans-serif; color: #8ca0ae; }
+  }
+  * { box-sizing: border-box; }
+  body { font: 9.5pt/1.5 "Inter", "DejaVu Sans", sans-serif; color: #0e2433; margin: 0; }
+  .num { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+  .muted { color: #5b7385; }
+  .faint { color: #8ca0ae; }
+  h1 { font-size: 15pt; font-weight: 600; margin: 0; word-break: break-all; }
+  h2 { font-size: 10.5pt; font-weight: 600; margin: 0 0 6pt; }
+  .brand { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #dce8f0; padding-bottom: 6pt; margin-bottom: 10pt; }
+  .brand b { color: #1478b8; font-weight: 600; }
+  .badge { display: inline-block; border-radius: 99px; padding: 1pt 7pt; font-size: 8pt; background: #f5f9fc; border: 1px solid #dce8f0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 4pt 18pt; margin: 8pt 0 12pt; }
+  .facts div span { display: block; font-size: 7.5pt; color: #8ca0ae; }
+  .card { border: 1px solid #dce8f0; border-radius: 8px; padding: 10pt 12pt; margin-bottom: 10pt; page-break-inside: avoid; }
+  .row { display: flex; gap: 10pt; }
+  .row > .card { flex: 1; }
+  .cond { display: flex; gap: 14pt; align-items: center; }
+  .bar { display: flex; align-items: center; gap: 6pt; margin: 3pt 0; }
+  .bar .name { width: 64pt; white-space: nowrap; }
+  .bar .track { flex: 1; height: 5pt; background: #f5f9fc; border-radius: 99px; overflow: hidden; }
+  .bar .fill { height: 5pt; border-radius: 99px; }
+  .bar .p { width: 28pt; text-align: right; color: #5b7385; }
+  .dot { display: inline-block; width: 6pt; height: 6pt; border-radius: 99px; margin-right: 3pt; }
+  .warn { background: #fbf2de; border-radius: 6px; padding: 7pt 9pt; margin-top: 8pt; font-size: 8.5pt; }
+  .caption { font-size: 8pt; color: #5b7385; border-top: 1px solid #dce8f0; margin-top: 8pt; padding-top: 6pt; }
+  .spec { position: relative; margin-left: 26pt; }
+  .spec img { width: 100%; height: 120pt; border: 1px solid #dce8f0; border-radius: 4px; display: block; }
+  .spec .tick { position: absolute; left: -24pt; width: 20pt; text-align: right; font-size: 7pt; color: #8ca0ae; }
+  .spec .axis { display: flex; justify-content: space-between; font-size: 7pt; color: #8ca0ae; margin-top: 2pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th { text-align: left; font-size: 7pt; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; color: #8ca0ae; border-bottom: 1px solid #dce8f0; padding: 4pt 4pt; }
+  td { border-bottom: 1px solid #eef3f7; padding: 4pt 4pt; vertical-align: top; }
+  td.r, th.r { text-align: right; white-space: nowrap; }
+  td.pos { font-size: 7.5pt; color: #8ca0ae; padding-left: 0; white-space: nowrap; }
+  .legend { font-size: 7.5pt; color: #5b7385; margin-top: 4pt; }
+  .sound { display: flex; justify-content: space-between; font-size: 8.5pt; margin: 2pt 0; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <div><b>Marine AI</b> <span class="muted">· Reef acoustic report</span></div>
+    <div class="faint">Generated {{ generated }}</div>
+  </div>
+
+  <h1>{{ rec.filename }}</h1>
+  <p style="margin:4pt 0 0"><span class="badge">{{ model_label }}</span></p>
+  <div class="facts">
+    <div><span>Site</span>{{ r.site_name or "—" }}</div>
+    <div><span>Recorded</span>{{ rec.recorded_at.strftime("%d %b %Y") if rec.recorded_at else "—" }}</div>
+    <div><span>Duration</span><span class="num" style="display:inline;color:inherit;font-size:inherit">{{ duration_label }}</span></div>
+    <div><span>Sample rate</span>{{ (rec.sample_rate / 1000) | round(1) if rec.sample_rate else "—" }} kHz</div>
+    <div><span>Depth</span>{{ rec.depth_m ~ " m" if rec.depth_m is not none else "—" }}</div>
+    <div><span>Hydrophone</span>{{ rec.hydrophone or "—" }}</div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Reef condition estimate</h2>
+      <div class="cond">
+        <div style="text-align:center">
+          {{ gauge | safe }}
+          <div class="faint" style="font-size:8pt">/100 · <span class="dot" style="background:{{ class_color }}"></span>{{ r.predicted_class }}</div>
+        </div>
+        <div style="flex:1">
+          {% for c in classes %}
+          <div class="bar">
+            <span class="name"><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }}</span>
+            <span class="track"><span class="fill" style="display:block;width:{{ (c.p * 100) | round(1) }}%;background:{{ c.color }}"></span></span>
+            <span class="p num">{{ (c.p * 100) | round | int }}%</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% if out_of_domain %}
+      <div class="warn">
+        <b>Outside the health model's training range</b>
+        ({% for f in domain_features %}{{ f.feature }} is {{ f.z | abs | round | int }} SD from the training mean{% if not loop.last %}; {% endif %}{% endfor %}).
+        Its probabilities saturate here and should not be read as confidence. The sound-event profile is unaffected.
+      </div>
+      {% endif %}
+      <p class="caption">{% if r.model == "fast" %}<b>Fast model: a heuristic on band levels, not trained on health labels.</b> {% endif %}{{ caption }}</p>
+    </div>
+    <div class="card" style="flex:0 0 36%">
+      <h2>Soundscape</h2>
+      {% if soundscape %}
+        <p class="muted" style="margin:0 0 6pt;font-size:8pt">Validated detector · 0.85 balanced accuracy</p>
+        <div class="sound"><span>Biophony</span><span class="num">{{ (soundscape.biophony_fraction * 100) | round | int }}%</span></div>
+        <div class="sound"><span>Anthropogenic</span><span class="num">{{ (soundscape.anthropogenic_fraction * 100) | round | int }}%</span></div>
+        <p class="faint" style="margin:8pt 0 3pt;font-size:7pt;text-transform:uppercase;letter-spacing:.04em">Most likely sounds</p>
+        {% for s in soundscape.top_sounds[:6] %}
+        <div class="sound"><span>{{ s.label.replace("bioph_", "").replace("anthrop_", "Anthropogenic: ").replace("_", " ") }}</span><span class="num muted">{{ (s.p * 100) | round | int }}%</span></div>
+        {% endfor %}
+      {% else %}
+        <p class="muted" style="font-size:8.5pt">The sound-event profile needs the Full model. Fast analyses use acoustic indices only.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Spectrogram</h2>
+    {% if spectrogram %}
+    <div class="spec">
+      {% for t in freq_ticks %}<span class="tick num" style="top:{{ (t.y_frac * 120 - 4) | round(1) }}pt">{{ t.khz if t.khz < 1 else t.khz | int }}</span>{% endfor %}
+      <img src="data:image/png;base64,{{ spectrogram }}" alt="Mel spectrogram">
+      <div class="axis num"><span>0:00</span><span>Frequency (kHz, mel scale) · Time (min:s)</span><span>{{ duration_label }}</span></div>
+    </div>
+    {% endif %}
+    <h2 style="margin-top:10pt">Segment timeline <span class="faint" style="font-weight:400">· {{ r.segments | length }} × 5 s</span></h2>
+    {{ strip | safe }}
+    <div class="legend">
+      {% for c in classes %}<span style="margin-right:10pt"><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }} <span class="num">{{ counts[c.name] }}</span></span>{% endfor %}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card" style="flex:1.3">
+      <h2>Acoustic indicators</h2>
+      <table>
+        <tr><th>Indicator</th><th class="r">Value</th><th class="r">Healthy range</th><th></th></tr>
+        {% for row in indicators %}
+        <tr>
+          <td>{{ row.label }}{% if row.note %}<br><span class="faint" style="font-size:7.5pt">{{ row.note }}</span>{% endif %}</td>
+          <td class="r num">{{ row.value }} <span class="faint">{{ row.unit }}</span></td>
+          <td class="r num muted">{{ row.range }}</td>
+          <td class="pos">{{ row.position }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% if reference.n_recordings %}
+      <p class="faint" style="font-size:7.5pt;margin:6pt 0 0">Range = interquartile range of {{ reference.n_recordings }} recordings from {{ reference.n_plots }} healthy plots ({{ reference.label }}). {{ reference.note }}</p>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Frequency bands</h2>
+      {{ bands | safe }}
+      <p class="legend">Bars: this recording · line: typical healthy median. dBFS, relative to the recorder's full scale (uncalibrated).</p>
+    </div>
+  </div>
+
+  <p class="faint" style="font-size:7.5pt">
+    Model version <span class="num">{{ r.model_version }}</span>
+    {% if share_url %}· Shared report: {{ share_url }}{% endif %}
+  </p>
+</body>
+</html>

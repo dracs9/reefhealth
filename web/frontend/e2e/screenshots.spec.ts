@@ -115,6 +115,52 @@ test("sign up → upload → report", async ({ page }) => {
   await shot(page, "08-report");
   console.log(`signup → report in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 
+  // --- exports ---
+  const csv = page.waitForEvent("download");
+  await page.getByRole("button", { name: "CSV" }).click();
+  expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+
+  const pdfDownload = page.waitForEvent("download", { timeout: 20_000 }).catch(() => null);
+  await page.getByRole("button", { name: "PDF" }).click();
+  const pdf = await Promise.race([
+    pdfDownload,
+    page.getByText(/PDF export isn.t available/).waitFor({ timeout: 20_000 }).then(() => "unavailable" as const),
+  ]);
+  // Docker/Linux: a real PDF. Native Windows without GTK: the explanatory 503.
+  if (pdf && pdf !== "unavailable") expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
+
+  // --- share link, opened logged out ---
+  const reportUrl = page.url();
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
+  const link = await page.getByLabel("Share link").inputValue();
+  expect(link).toMatch(/\/r\/[\w-]{20,}$/);
+  await page.getByRole("button", { name: "Done" }).click();
+
+  const stranger = await page.context().browser()!.newContext({ viewport: page.viewportSize()! });
+  const pub = await stranger.newPage();
+  await pub.goto(new URL(link).pathname);
+  await expect(pub.getByText("Shared, read-only report.")).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Reef condition estimate" })).toBeVisible();
+  await expect(pub.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await pub.waitForTimeout(400);
+  await shot(pub, "13-public-report");
+
+  await page.goto(reportUrl);
+  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "Revoke link" }).click();
+  await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
+  await pub.reload();
+  await expect(pub.getByText("This shared report isn't available")).toBeVisible();
+  await stranger.close();
+
+  // --- settings ---
+  await page.goto("/app/settings");
+  await page.getByLabel("Organization").fill("Reef Lab");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+  await shot(page, "14-settings");
+
   await page.goto("/app");
   await expect(page.getByText("Recent analyses")).toBeVisible();
   await shot(page, "09-overview");

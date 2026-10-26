@@ -4,7 +4,6 @@ import { Pause, Play, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/primitives";
-import { api, apiBlobUrl } from "@/lib/api";
 import { fmtTime } from "@/lib/format";
 import type { SpectrogramMeta } from "@/lib/types";
 
@@ -34,13 +33,20 @@ export interface SeekRequest {
 }
 
 export function SpectrogramView({
-  analysisId,
+  sourceKey,
+  loadSpectrogram,
+  loadAudioUrl,
   meta,
   highlight,
   seek,
   onTimeClick,
 }: {
-  analysisId: string;
+  /** Changes when the underlying report changes; reloads image and audio. */
+  sourceKey: string;
+  /** Resolve to an image URL (object URL or plain URL). */
+  loadSpectrogram: () => Promise<string>;
+  /** Resolve to a playable (presigned) audio URL. */
+  loadAudioUrl: () => Promise<string>;
   meta: SpectrogramMeta;
   /** Optional [start, end] seconds to shade, e.g. the selected segment. */
   highlight?: [number, number] | null;
@@ -61,19 +67,21 @@ export function SpectrogramView({
 
   useEffect(() => {
     let url: string | null = null;
-    apiBlobUrl(`/analyses/${analysisId}/spectrogram.png`)
+    loadSpectrogram()
       .then((u) => {
         url = u;
         setImg(u);
       })
       .catch(() => setError("The spectrogram could not be loaded."));
-    api<{ url: string }>(`/analyses/${analysisId}/audio`)
-      .then((r) => setAudioUrl(r.url))
+    loadAudioUrl()
+      .then(setAudioUrl)
       .catch(() => setAudioUrl(null));
     return () => {
-      if (url) URL.revokeObjectURL(url);
+      if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
     };
-  }, [analysisId]);
+    // The loaders are recreated on every render; sourceKey is the real identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceKey]);
 
   // Smooth cursor while playing (timeupdate fires only ~4×/s).
   useEffect(() => {
