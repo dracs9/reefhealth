@@ -21,12 +21,13 @@ than hidden behind an inflated accuracy number.
 
 ---
 
-## The two layers
+## The layers
 
 | Layer | Package | What it is |
 |-------|---------|------------|
 | **Science core** | `reefhealth/` | The validated models: SurfPerch backbone, ReefSet sound-event detector, and the reef-health probe. Frozen, reproducible, defensible. |
 | **Platform** | `reef_ai/` | An orchestration layer that wraps the core into an autonomous *acoustic-restoration station*: capture → assess health → decide → play healthy-reef soundscapes → measure the response. Simulation-first (mock hardware serving real audio), with a FastAPI service and a pluggable speaker driver. |
+| **Web platform** | `web/` | *Marine AI*: a multi-user web app (FastAPI + Next.js) for uploading hydrophone recordings and reading the results: spectrogram, indicators, sound-event profile, experimental condition estimate, site trends, PDF/CSV export and share links. See [`web/README.md`](web/README.md). |
 
 The platform reports **acoustic observations only** — it never claims that
 playing sound "restored" a reef. Volume/duration are safety-clamped, and a share
@@ -144,6 +145,23 @@ platform would broadcast* — it is not a biological result.)
 Interactive docs at <http://127.0.0.1:8000/docs>. Endpoints cover the station
 lifecycle: `/status`, `/recordings/*`, `/health/estimate`, `/playback/*`,
 `/sounds`, and `/experiments/*`.
+
+---
+
+## The web platform (`web/`)
+
+*Marine AI* puts both models behind a web app. **Fast** is the `reef_ai` heuristic, labelled not validated.
+**Full** is `ReefHealthPipeline`: validated sound events plus an experimental health score.
+
+```powershell
+.\web\dev.ps1 infra; .\web\dev.ps1 migrate; .\web\dev.ps1 seed; .\web\dev.ps1 dev
+```
+
+One finding surfaced while building it. The Full pipeline's health estimator was fitted on Lamont's
+calibrated SPL (dB re 1 µPa), but uploaded audio yields uncalibrated dBFS, roughly 50 SD outside its
+training range. On such uploads it saturates to "Restored, 100%". The web report detects this and warns
+instead of presenting it as confidence. Setup, configuration, deployment and the full list of deviations
+from the spec are in [`web/README.md`](web/README.md).
 
 ---
 
