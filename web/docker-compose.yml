@@ -1,0 +1,104 @@
+# Marine AI — full local stack.
+#   docker compose -f web/docker-compose.yml up --build
+# Frontend http://localhost:3000 · API http://localhost:8000/docs
+# S3 console (RustFS) http://localhost:9001 · Mailpit http://localhost:8025
+#
+# Build context is the repo root so the backend image can import reefhealth/reef_ai.
+# Large, gitignored assets (SurfPerch, checkpoints, the seed pool) are mounted
+# read-only; without them the "Full" model and the sample recording are simply
+# reported unavailable.
+
+name: marine-ai
+
+x-backend-env: &backend-env
+  ENV: dev
+  DATABASE_URL: postgresql+psycopg://marine:marine@postgres:5432/marine
+  REDIS_URL: redis://redis:6379/0
+  FRONTEND_ORIGIN: http://localhost:3000
+  PUBLIC_API_BASE: http://localhost:8000
+  JWT_SECRET: ${JWT_SECRET:-change-me-dev-only-not-a-real-secret-32b}
+  STORAGE_BACKEND: s3
+  S3_ENDPOINT_URL: http://s3:9000
+  S3_PUBLIC_ENDPOINT_URL: http://localhost:9000
+  S3_BUCKET: marine-ai
+  S3_ACCESS_KEY: s3admin
+  S3_SECRET_KEY: s3admin-secret
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  REFRESH_COOKIE_PATH: /api/auth
+
+x-backend-volumes: &backend-volumes
+  - ../surfperch-tensorflow2-1-v1:/repo/surfperch-tensorflow2-1-v1:ro
+  - ../artifacts/checkpoints:/repo/artifacts/checkpoints:ro
+  - ../datasets/seed_pool:/repo/datasets/seed_pool:ro
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: marine
+      POSTGRES_PASSWORD: marine
+      POSTGRES_DB: marine
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marine"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # S3-compatible object store. (MinIO no longer publishes community images.)
+  s3:
+    image: rustfs/rustfs:1.0.3
+    environment:
+      RUSTFS_ACCESS_KEY: s3admin
+      RUSTFS_SECRET_KEY: s3admin-secret
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [s3data:/data]
+
+  mailpit:
+    image: axllent/mailpit:v1.24
+    ports: ["8025:8025", "1025:1025"]
+
+  backend:
+    build:
+      context: ..
+      dockerfile: web/backend/Dockerfile
+    environment: *backend-env
+    volumes: *backend-volumes
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      s3: { condition: service_started }
+
+  worker:
+    build:
+      context: ..
+      dockerfile: web/backend/Dockerfile
+      args:
+        WITH_SURFPERCH: ${WITH_SURFPERCH:-0}
+    environment: *backend-env
+    volumes: *backend-volumes
+    command: celery -A app.worker.celery_app worker --pool=solo -l info
+    depends_on:
+      backend: { condition: service_started }
+
+  frontend:
+    build:
+      context: frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    ports: ["3000:3000"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
+  s3data:

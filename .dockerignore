@@ -1,0 +1,9 @@
+# Backend image build context is the repo root; ship only the code it needs.
+# Large data and models are mounted read-only at runtime (web/docker-compose.yml).
+*
+!reefhealth/
+!reef_ai/
+!web/backend/
+web/backend/.env
+**/__pycache__
+**/*.pyc
