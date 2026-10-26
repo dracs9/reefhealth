@@ -148,18 +148,25 @@ class HeuristicBackend:
         if not audio.segments:
             raise ValueError(f"No complete 5-s segments in {wav_path}")
 
-        aci_lf, aci_hf, spl_lf, spl_hf = [], [], [], []
-        for seg in audio.segments:
-            idx = compute_lamont_indices(seg.waveform_native, seg.native_sr)
-            aci_lf.append(idx["ACI_LF"])
-            aci_hf.append(idx["ACI_HF"])
-            spl_lf.append(idx["SPL_LF"])
-            spl_hf.append(idx["SPL_HF"])
+        index_rows = [
+            compute_lamont_indices(seg.waveform_native, seg.native_sr)
+            for seg in audio.segments
+        ]
+        return self.estimate_from_indices(index_rows)
 
-        m_aci_lf = float(np.mean(aci_lf))
-        m_aci_hf = float(np.mean(aci_hf))
-        m_spl_lf = float(np.mean(spl_lf))
-        m_spl_hf = float(np.mean(spl_hf))
+    def estimate_from_indices(self, index_rows: list[dict[str, float]]) -> HealthEstimate:
+        """Assess from precomputed per-segment Lamont indices.
+
+        ``assess`` is this plus loading; callers that already hold the indices
+        (e.g. to score each 5-s segment on its own) use it to avoid recomputing.
+        """
+        if not index_rows:
+            raise ValueError("estimate_from_indices needs at least one segment")
+
+        m_aci_lf = float(np.mean([r["ACI_LF"] for r in index_rows]))
+        m_aci_hf = float(np.mean([r["ACI_HF"] for r in index_rows]))
+        m_spl_lf = float(np.mean([r["SPL_LF"] for r in index_rows]))
+        m_spl_hf = float(np.mean([r["SPL_HF"] for r in index_rows]))
 
         # Convert SPL (dB) to linear power and take band fractions (self-normalising).
         p_lf = 10.0 ** (m_spl_lf / 10.0)
@@ -186,7 +193,7 @@ class HeuristicBackend:
             biophony_fraction=round(biophony, 4),
             acoustic_richness=round(m_aci_hf, 4),
             model_version=self.MODEL_VERSION,
-            extra={"n_segments": len(audio.segments),
+            extra={"n_segments": len(index_rows),
                    "spl_lf": round(m_spl_lf, 2), "spl_hf": round(m_spl_hf, 2)},
         )
 
