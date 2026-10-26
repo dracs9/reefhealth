@@ -8,7 +8,7 @@ pandas
 librosa
 soundfile
 scikit-learn
-xgboost
+xgboost-cpu         # same `xgboost` module, without the 300 MB CUDA/NCCL wheels
 matplotlib
 pyyaml
 openpyxl
