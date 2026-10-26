@@ -11,11 +11,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libsndfile1 \
       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-inter fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
-# Runtime deps of the reefhealth/reef_ai code paths the web app uses. The repo's
-# pyproject pins CUDA torch, which a CPU container doesn't need, so the core is
-# put on PYTHONPATH instead of being pip-installed.
-RUN pip install --no-cache-dir numpy scipy pandas librosa soundfile scikit-learn \
-    xgboost matplotlib pyyaml openpyxl tqdm
+# The repo's pyproject pins CUDA torch, which a CPU container doesn't need, so the
+# core is put on PYTHONPATH and only its runtime deps are installed (shared with CI).
+COPY web/backend/requirements-core.txt /tmp/requirements-core.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-core.txt
 
 COPY web/backend/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
