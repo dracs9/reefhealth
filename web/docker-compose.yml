@@ -70,6 +70,10 @@ services:
     build:
       context: ..
       dockerfile: web/backend/Dockerfile
+      # Same image as the worker: the API reports Full-model availability, so it
+      # must see the same TensorFlow install the worker runs with.
+      args:
+        WITH_SURFPERCH: ${WITH_SURFPERCH:-0}
     environment: *backend-env
     volumes: *backend-volumes
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
