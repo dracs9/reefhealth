@@ -1,0 +1,79 @@
+{
+  "source": "H.BaF1.1055.1678278701.180827.1.1.wav",
+  "source_note": "Healthy-reef plot, Sulawesi (Williams et al. 2025)",
+  "generated": "2026-10-26",
+  "model": "fast",
+  "model_version": "heuristic-indices-v0 (NOT validated)",
+  "validated": false,
+  "health_score": 94.4,
+  "predicted_class": "Healthy",
+  "probabilities": {
+    "Degraded": 0.001,
+    "Restored": 0.087,
+    "Healthy": 0.912
+  },
+  "duration_s": 60.0,
+  "indicators": {
+    "aci": 238.5796,
+    "spectral_entropy": 0.9311,
+    "spectral_centroid_hz": 7686.4307,
+    "rms_dbfs": -19.141,
+    "hf_energy_ratio": 0.9142,
+    "lf_noise_dbfs": -56.4534,
+    "aci_lf": 19.3258,
+    "aci_hf": 151.851,
+    "spl_lf_dbfs": -54.0903,
+    "spl_hf_dbfs": -42.901,
+    "boat_noise_fraction": 0.0561,
+    "boat_noise_source": "lf_dominance_proxy"
+  },
+  "spectrogram_meta": {
+    "duration_s": 60.0,
+    "sample_rate": 48000,
+    "fmax_hz": 24000.0,
+    "width": 1874,
+    "height": 256,
+    "freq_scale": "mel",
+    "freq_ticks": [
+      {
+        "khz": 0.1,
+        "y_frac": 0.975500221154956
+      },
+      {
+        "khz": 0.25,
+        "y_frac": 0.9387505528873901
+      },
+      {
+        "khz": 0.5,
+        "y_frac": 0.8775011057747801
+      },
+      {
+        "khz": 1,
+        "y_frac": 0.7550022115495603
+      },
+      {
+        "khz": 2,
+        "y_frac": 0.590332988752033
+      },
+      {
+        "khz": 5,
+        "y_frac": 0.37265211677271504
+      },
+      {
+        "khz": 10,
+        "y_frac": 0.20798289397518765
+      },
+      {
+        "khz": 20,
+        "y_frac": 0.043313671177660384
+      }
+    ],
+    "colormap": [
+      "#FFFFFF",
+      "#BFE3F5",
+      "#22B5E3",
+      "#0B3A5C"
+    ],
+    "db_range": 80.0
+  }
+}
