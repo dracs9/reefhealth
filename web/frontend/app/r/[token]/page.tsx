@@ -6,6 +6,6 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function SharedReportPage({ params }: { params: { token: string } }) {
-  return <PublicReportView token={params.token} />;
+export default async function SharedReportPage({ params }: { params: Promise<{ token: string }> }) {
+  return <PublicReportView token={(await params).token} />;
 }

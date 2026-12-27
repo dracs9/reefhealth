@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const off = onSessionChange((s) => setUser(s?.user ?? null));
-    if (hasSessionCookie()) refreshSession().finally(() => setLoading(false));
+    if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true" && hasSessionCookie()) refreshSession().finally(() => setLoading(false));
     else setLoading(false);
     return () => {
       off();

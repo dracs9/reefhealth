@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -9,7 +10,8 @@ import { api } from "@/lib/api";
 import { useFormState } from "@/lib/useForm";
 import { PasswordStrength } from "../../PasswordStrength";
 
-export default function ResetPasswordPage({ params }: { params: { token: string } }) {
+export default function ResetPasswordPage() {
+  const params = useParams<{ token: string }>();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState(false);

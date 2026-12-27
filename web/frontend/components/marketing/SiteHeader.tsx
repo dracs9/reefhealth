@@ -12,6 +12,8 @@ const links = [
   { href: "/methodology", label: "For researchers" },
 ];
 
+const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return (
@@ -26,10 +28,10 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          <LinkButton href="/login" variant="ghost">
+          {!demo && <LinkButton href="/login" variant="ghost">
             Sign in
-          </LinkButton>
-          <LinkButton href="/signup">Get started</LinkButton>
+          </LinkButton>}
+          <LinkButton href={demo ? "/demo" : "/signup"}>{demo ? "Explore Demo" : "Get started"}</LinkButton>
         </div>
         <button
           className="rounded-md p-2 text-text-muted md:hidden"
@@ -50,10 +52,10 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="grid grid-cols-2 gap-2">
-            <LinkButton href="/login" variant="secondary">
+            {!demo && <LinkButton href="/login" variant="secondary">
               Sign in
-            </LinkButton>
-            <LinkButton href="/signup">Get started</LinkButton>
+            </LinkButton>}
+            <LinkButton href={demo ? "/demo" : "/signup"}>{demo ? "Explore Demo" : "Get started"}</LinkButton>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -108,7 +109,8 @@ function Header({
   );
 }
 
-export default function AnalysisPage({ params }: { params: { id: string } }) {
+export default function AnalysisPage() {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
   const { data: a, isLoading, error } = useAnalysis(params.id);

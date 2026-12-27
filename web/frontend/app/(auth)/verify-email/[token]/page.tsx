@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 
 import { CheckCircle2, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -7,7 +8,8 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { User } from "@/lib/types";
 
-export default function VerifyEmailPage({ params }: { params: { token: string } }) {
+export default function VerifyEmailPage() {
+  const params = useParams<{ token: string }>();
   const { user, setUser } = useAuth();
   const [state, setState] = useState<"pending" | "ok" | "error">("pending");
   const [message, setMessage] = useState("");

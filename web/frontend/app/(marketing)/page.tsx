@@ -39,6 +39,8 @@ function loadSnapshot(): Snapshot | null {
 
 const ICON = { size: 20, strokeWidth: 1.5 } as const;
 
+const demo = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
 export default function LandingPage() {
   const snap = loadSnapshot();
   const heroIndicators = ["aci", "hf_energy_ratio", "lf_noise_dbfs"]
@@ -57,8 +59,8 @@ export default function LandingPage() {
             sounds on the reef, and an experimental estimate of reef condition.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <LinkButton href="/signup" size="lg">
-              Analyze a recording
+            <LinkButton href={demo ? "/demo" : "/signup"} size="lg">
+              {demo ? "Explore Demo" : "Analyze a recording"}
             </LinkButton>
             <LinkButton href="#example" variant="secondary" size="lg">
               See example report
@@ -250,11 +252,11 @@ export default function LandingPage() {
       <section className="bg-bg-tint">
         <div className="mx-auto flex max-w-page flex-col items-start gap-6 px-4 py-20 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="text-xl sm:text-[28px]">Start monitoring your reef</h2>
-            <p className="mt-2 text-text-muted">Free for researchers, dive centres, students and NGOs.</p>
+            <h2 className="text-xl sm:text-[28px]">{demo ? "Explore reef monitoring" : "Start monitoring your reef"}</h2>
+            <p className="mt-2 text-text-muted">{demo ? "Try the dashboard with simulated recordings." : "Free for researchers, dive centres, students and NGOs."}</p>
           </div>
-          <LinkButton href="/signup" size="lg">
-            Create free account
+          <LinkButton href={demo ? "/demo" : "/signup"} size="lg">
+            {demo ? "Explore Demo" : "Create free account"}
           </LinkButton>
         </div>
       </section>

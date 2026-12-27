@@ -1,4 +1,5 @@
 "use client";
+import { useParams } from "next/navigation";
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -30,7 +31,8 @@ const CAVEAT =
   "trend, not individual points. Level-based indicators are uncalibrated dBFS: compare only recordings made " +
   "with the same hydrophone and gain. Health scores are experimental estimates.";
 
-export default function SitePage({ params }: { params: { id: string } }) {
+export default function SitePage() {
+  const params = useParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
   const site = useSite(params.id);
