@@ -1,0 +1,15 @@
+# Runtime deps of the reefhealth / reef_ai code paths the web app imports
+# (Fast model, indicators, spectrogram). Used by the Docker image and CI.
+# The repo's pyproject pins CUDA torch + TF for research; the web app's Fast
+# path needs neither, so they are not listed here (Full model: WITH_SURFPERCH).
+numpy
+scipy
+pandas
+librosa
+soundfile
+scikit-learn
+xgboost-cpu         # same `xgboost` module, without the 300 MB CUDA/NCCL wheels
+matplotlib
+pyyaml
+openpyxl
+tqdm

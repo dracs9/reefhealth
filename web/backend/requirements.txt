@@ -1,0 +1,24 @@
+# Web-platform dependencies, installed ON TOP of the reefhealth venv:
+#   uv pip install -r web/backend/requirements.txt
+# The ML stack (numpy, librosa, soundfile, scikit-learn, TF/SurfPerch) comes from
+# the repo's pyproject; this file never pins it, so the research env is untouched.
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+alembic
+psycopg[binary]
+pydantic-settings
+email-validator
+python-multipart
+argon2-cffi
+pyjwt
+slowapi
+celery[redis]
+redis
+boto3
+pillow
+weasyprint          # PDF export; needs Pango (in the Docker image; GTK runtime on Windows)
+jinja2
+# tests (make test runs inside the backend container)
+pytest
+httpx

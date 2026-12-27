@@ -1,0 +1,44 @@
+/* Marine AI design tokens. Light theme only for now; a dark theme can be added
+   by redefining these variables under a [data-theme="dark"] selector. */
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f5f9fc;
+  --bg-tint: #eaf4fa;
+  --border: #dce8f0;
+  --border-strong: #c3d6e3;
+  --text: #0e2433;
+  --text-muted: #5b7385;
+  --text-faint: #8ca0ae;
+
+  --primary: #1478b8;
+  --primary-hover: #0f6399;
+  --primary-soft: #e1f0f9;
+  --brand-cyan: #22b5e3;
+
+  /* Reef condition. The repo's classes are Degraded / Restored / Healthy.
+     Validated as a categorical set (dataviz validate_palette.js, light):
+     lightness, chroma, CVD ΔE ≥ 20 (deutan), contrast ≥ 3:1 all pass. Tritan
+     separation is < 8, so class marks always carry a text label too.
+     --degraded is the spec's #C98A12 darkened to reach 3:1 on white. */
+  --healthy: #2e9e6a;
+  --healthy-soft: #e5f5ec;
+  --restored: #4c78d6;
+  --restored-soft: #e9effb;
+  --degraded: #b37509;
+  --degraded-soft: #fbf2de;
+  /* Not a reef class: used for the boat-noise indicator and errors. */
+  --noisy: #d0544b;
+  --noisy-soft: #fbe9e7;
+
+  /* Trend lines per site, assigned in this fixed order (never cycled).
+     The spec's #22B5E3 / #5B7385 / #8E6BBF failed validate_palette.js (gray chroma,
+     violet≈gray, cyan < 3:1), so slots 2–4 are re-stepped. Passes all checks:
+     CVD ΔE ≥ 12.9, normal-vision ΔE ≥ 17.4, contrast ≥ 3:1. Green and amber are
+     avoided so a site line never reads as a reef-condition class. */
+  --series-1: #1478b8;
+  --series-2: #d0602a;
+  --series-3: #7a55c9;
+  --series-4: #c24a80;
+
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary);
+}

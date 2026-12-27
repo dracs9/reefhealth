@@ -1,0 +1,58 @@
+# Marine AI web platform CI: backend tests + frontend typecheck/lint/build.
+# Runs without datasets, TensorFlow or the SurfPerch model: backend tests fall
+# back to labelled synthetic audio and assert structure, never science.
+# Playwright and the Full model stay local (they need the stack and data).
+name: web
+
+on:
+  push:
+    paths: ["web/**", "reefhealth/**", "reef_ai/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "reefhealth/**", "reef_ai/**", ".github/workflows/web.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/web/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            web/backend/requirements-core.txt
+            web/backend/requirements.txt
+      - name: System libraries (audio decoding, PDF rendering)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsndfile1 \
+            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+      - name: Python dependencies
+        run: |
+          pip install -r web/backend/requirements-core.txt
+          pip install -r web/backend/requirements.txt
+      - name: pytest
+        working-directory: web/backend
+        run: python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      - run: npm run build
