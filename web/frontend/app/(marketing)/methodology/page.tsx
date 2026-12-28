@@ -17,8 +17,8 @@ const toc = [
   ["features", "Acoustic indicators"],
   ["models", "Models"],
   ["score", "Health Score"],
-  ["validation", "What is validated"],
-  ["limitations", "Limitations"],
+  ["validation", "Research results"],
+  ["limitations", "Comparing recordings"],
   ["data", "Data and references"],
 ];
 
@@ -109,33 +109,35 @@ export default function MethodologyPage() {
             </p>
           </Section>
 
-          <Section id="validation" title="What is validated">
-            <ul className="list-disc space-y-1.5 pl-5">
-              <li>
-                <strong className="font-medium text-text">Sound-event detection</strong>: 0.85 balanced accuracy
-                (0.98 top-5) on held-out ReefSet clips.
-              </li>
-              <li>
-                <strong className="font-medium text-text">Reef health, research setting</strong>: on Williams et
-                al. (2025) recordings, a model trained on one Sulawesi site with both healthy and degraded plots
-                reaches 0.79 balanced accuracy (AUC 0.89) on two unseen sites. This uses precomputed embeddings
-                and site-grouped evaluation. Random splits leak site identity and give an inflated ~0.99, which
-                we do not report.
-              </li>
-              <li>
-                <strong className="font-medium text-text">Health score on uploaded audio</strong>: not validated.
-                It is labelled experimental (Full) or heuristic (Fast) in every report.
-              </li>
-            </ul>
+          <Section id="validation" title="Research results">
+            <p>
+              <strong className="font-medium text-text">Reef health across sites. </strong>
+              Our research model achieved <strong className="text-text">0.89 AUC</strong> and 79% balanced
+              accuracy when distinguishing healthy from degraded reef plots. We trained on recordings from
+              Bontosua and tested on Badi and Salisi, two separate sites in Sulawesi, Indonesia
+              (Williams et al., 2025). AUC measures how well the model ranks healthy plots above degraded ones
+              across decision thresholds.
+            </p>
+            <p>
+              <strong className="font-medium text-text">Sound recognition. </strong>
+              ReefSet combines recordings from 12 countries. On held-out clips, the detector achieved
+              85% balanced accuracy. The correct label was among its top five predictions 98% of the time.
+            </p>
+            <p>
+              <strong className="font-medium text-text">Your recording. </strong>
+              The research results do not establish the accuracy of the Health Score on uploaded audio.
+              Full mode gives an experimental estimate. Fast mode uses a rule of thumb based on acoustic indicators.
+            </p>
           </Section>
 
-          <Section id="limitations" title="Limitations">
+          <Section id="limitations" title="Comparing recordings">
             <ul className="list-disc space-y-1.5 pl-5">
-              <li>The health model was developed on Indonesian reefs. Other regions, depths and seasons are out of domain.</li>
-              <li>Levels are uncalibrated. Different hydrophones, gains and housings change every level-based indicator.</li>
-              <li>A single recording is a snapshot. Reef soundscapes vary strongly with time of day, moon phase and season.</li>
-              <li>Boat noise, rain and handling noise can mask biophony and pull scores down.</li>
-              <li>Evaluation rests on few sites (3 sites, 15 reef plots), so confidence intervals are wide.</li>
+              <li>Use the same indicators across regions. Check health estimates against local field surveys
+                when working at a new site, depth or season. The health study covered 15 plots at three sites.</li>
+              <li>Sound levels are relative to the recorder (dBFS). Keep the hydrophone, gain and housing
+                consistent when comparing levels over time.</li>
+              <li>Repeat recordings at similar times of day and track moon phase and season.</li>
+              <li>Check the spectrogram for boat noise, rain or handling sounds that can mask reef activity.</li>
             </ul>
           </Section>
 
@@ -145,7 +147,7 @@ export default function MethodologyPage() {
                 Williams B. et al. (2025). Unlocking the soundscape of coral reefs with artificial intelligence.
                 PLOS Computational Biology. Data: Zenodo 10.5281/zenodo.14841479.
               </li>
-              <li>ReefSet v1.0, a multi-region dataset of labelled reef sound events.</li>
+              <li><a className="text-primary underline" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12159673/">ReefSet and SurfPerch</a> (2025). Reef sound recordings from 12 countries and the model trained on them.</li>
               <li>SurfPerch, a reef-tuned variant of the Perch bioacoustics model.</li>
               <li>Lamont T. et al. (2021). Acoustic indices and reef-health labels (Dryad).</li>
               <li>Pieretti N., Farina A., Morri D. (2011). A new methodology to infer the singing activity of an avian community: the Acoustic Complexity Index.</li>

@@ -55,8 +55,8 @@ export default function LandingPage() {
           <p className="mb-4 text-sm font-medium text-primary">Listen · Understand · Restore</p>
           <h1 className="text-[36px] leading-[1.1] tracking-[-0.02em] sm:text-hero">Listen to the reef.</h1>
           <p className="mt-5 max-w-[34rem] text-base text-text-muted sm:text-lg sm:leading-relaxed">
-            Upload a hydrophone recording and get its spectrogram, acoustic indicators, a profile of the
-            sounds on the reef, and an experimental estimate of reef condition.
+            Explore coral reef soundscapes across regions. Upload a hydrophone recording to see a spectrogram,
+            track acoustic indicators and get an experimental estimate of reef condition.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <LinkButton href={demo ? "/demo" : "/signup"} size="lg">
@@ -199,10 +199,13 @@ export default function LandingPage() {
                 growl and croak at lower frequencies. Degraded reefs tend to be quieter and acoustically poorer.
               </p>
               <p>
-                The sound-event detector (SurfPerch embeddings and a probe trained on ReefSet) reaches 0.85
-                balanced accuracy on held-out labelled clips. The health model was developed on Indonesian
-                reefs; on recordings from other regions, hydrophones or depths its score is unvalidated, and the
-                report says so.
+                Marine AI uses SurfPerch and ReefSet to identify reef sounds. ReefSet brings together
+                recordings from 12 countries.
+              </p>
+              <p>
+                In a separate study of reef health, our research model achieved <strong className="text-text">0.89 AUC</strong> when
+                distinguishing healthy from degraded reefs at two sites excluded from training. Health scores
+                for uploaded recordings are experimental.
               </p>
             </div>
             <Link href="/methodology" className="mt-6 inline-block text-sm font-medium text-primary hover:text-primary-hover">

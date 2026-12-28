@@ -8,8 +8,10 @@ export default function ContactPage() {
       <h1 className="text-xl sm:text-[28px]">Contact</h1>
       <div className="mt-6 space-y-4 text-[15px] text-text-muted">
         <p>
-          Questions about the methodology, a recording that gives surprising results, or interest in
-          collaborating on validation data from your reef: we would like to hear from you.
+          For questions about the methodology, recording results or research collaborations, email us at{" "}
+          <a className="break-words text-primary underline underline-offset-4 hover:text-primary-hover" href="mailto:bekaryssalkarbek@gmail.com">
+            bekaryssalkarbek@gmail.com
+          </a>.
         </p>
         <p>
           When reporting a result, include the analysis link, the hydrophone model and gain, and any notes on
