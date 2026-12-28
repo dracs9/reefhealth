@@ -34,10 +34,8 @@ ModelName = Literal["fast", "full"]
 Progress = Callable[[str], None]
 
 VALIDATION_NOTE = (
-    "Experimental estimate — not a validated health measurement. The health model was "
-    "developed on Indonesian (Sulawesi) reef recordings; scores for other regions, "
-    "hydrophones or depths are unvalidated. Sound-event detections (Full model) are "
-    "validated at 0.85 balanced accuracy on ReefSet."
+    "Experimental estimate — not a validated health measurement. "
+    "Compare scores with local field surveys. For trends, use consistent recording equipment and settings."
 )
 
 

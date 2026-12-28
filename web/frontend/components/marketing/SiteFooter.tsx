@@ -14,7 +14,7 @@ export function SiteFooter() {
           className="rounded-lg"
         />
         <p className="max-w-prose text-sm text-text-muted">
-          Built on SurfPerch, ReefSet and the Williams et al. (2025) Indonesian reef recordings.
+          Marine AI uses SurfPerch and ReefSet to analyse reef sounds across regions.
           Reef-condition scores are experimental estimates, not field surveys.
         </p>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
